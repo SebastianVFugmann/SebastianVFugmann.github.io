@@ -1,0 +1,77 @@
+---
+layout: default
+---
+
+<div id="main" role="main">
+  {% include sidebar.html %}
+
+  <article class="page" itemscope itemtype="https://schema.org/CreativeWork">
+    {% if page.title %}
+      <meta itemprop="headline" content="{{ page.title | markdownify | strip_html | strip_newlines | escape_once }}">
+    {% endif %}
+
+    <div class="page__inner-wrap">
+
+      <header>
+        <div class="career-item__header">
+          <h1 id="page-title" class="page__title career-item__title" itemprop="headline">
+            {{ page.title }}
+            {% if page.institution %}
+              <span class="career-item__company">@ {{ page.institution }}</span>
+            {% endif %}
+          </h1>
+
+          {% if page.institution_logo %}
+            <img class="career-item__logo"
+                 src="{{ page.institution_logo | relative_url }}"
+                 alt="{% if page.institution %}{{ page.institution }} logo{% else %}Institution logo{% endif %}">
+          {% endif %}
+        </div>
+
+        <div class="career-item__meta">
+          {% if page.date %}
+            <span class="career-item__dates">
+              <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+              {{ page.date | date: "%b %Y" }}
+              &ndash;
+              {% if page.end_date %}{{ page.end_date | date: "%b %Y" }}{% else %}Present{% endif %}
+            </span>
+          {% endif %}
+
+          {% if page.location %}
+            <span class="career-item__location">
+              <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
+              {{ page.location }}
+            </span>
+          {% endif %}
+
+          <span class="career-item__type">
+            <i class="fas fa-graduation-cap" aria-hidden="true"></i>
+            Education
+          </span>
+        </div>
+
+        {% if page.tags and page.tags.size > 0 %}
+          <div class="career-item__tags">
+            {% for tag in page.tags %}
+              <span class="career-item__tag">{{ tag }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </header>
+
+      <section class="page__content" itemprop="text">
+        {{ content }}
+      </section>
+
+      {% include related-posts.html %}
+
+      <footer class="page__meta">
+        {% if page.tags and page.tags.size > 0 %}
+          {% include tag-list.html %}
+        {% endif %}
+      </footer>
+
+    </div>
+  </article>
+</div>
