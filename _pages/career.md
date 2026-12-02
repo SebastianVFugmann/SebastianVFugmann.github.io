@@ -11,13 +11,13 @@ classes: wide
   <div class="gitlog-header">
     <p class="gitlog-branch"><span class="prompt">$</span> git log --graph --all</p>
     <div class="gitlog-legend">
-      <span class="legend-item">— branch = position or project</span>
+      <span class="legend-item">— branch = position, project or education</span>
       <span class="legend-item">● on main = certification</span>
       <span class="legend-item">● colored = a distinct branch</span>
     </div>
   </div>
 
-  {% assign all_items = site.positions | concat: site.certifications | concat: site.projects | sort: 'date' | reverse %}
+  {% assign all_items = site.positions | concat: site.certifications | concat: site.projects | concat: site.education | sort: 'date' | reverse %}
 
   {% if all_items.size == 0 %}
     <p class="gitlog-empty">// nothing committed yet — check back soon</p>
@@ -29,7 +29,37 @@ classes: wide
           {% assign start_epoch = item.date | date: '%s' %}
           {% assign month_key = item.date | date: '%Y-%m' %}
 
-          {% if item.type == 'position' %}
+          {% if item.type == 'education' %}
+            {% assign end_epoch = "" %}
+            {% if item.end_date %}{% assign end_epoch = item.end_date | date: '%s' %}{% endif %}
+            <li class="gl-row" data-type="education" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}">
+              <div class="gl-card">
+                <a class="gl-link" href="{{ item.url | relative_url }}">
+                  <div class="gl-meta">
+                    <span class="gl-badge">education</span>
+                    <span class="gl-date">{{ item.date | date: "%b %Y" }}{% if item.end_date %} – {{ item.end_date | date: "%b %Y" }}{% else %} – present{% endif %}</span>
+                  </div>
+                  <p class="gl-title">{{ item.title }}</p>
+                  {% if item.institution %}<p class="gl-org">{{ item.institution }}</p>{% endif %}
+                  {% if item.tags %}
+                    <div class="gl-tags-compact">
+                      {% for tag in item.tags limit: 3 %}<span class="gl-tag">{{ tag }}</span>{% endfor %}
+                    </div>
+                  {% endif %}
+                  <div class="gl-hover-detail">
+                    {% if item.location %}<p class="gl-detail-location">{{ item.location }}</p>{% endif %}
+                    <p class="gl-preview">{{ item.content | strip_html | truncatewords: 24 }}</p>
+                    {% if item.tags.size > 3 %}
+                      <div class="gl-tags">
+                        {% for tag in item.tags offset: 3 %}<span class="gl-tag">{{ tag }}</span>{% endfor %}
+                      </div>
+                    {% endif %}
+                    <span class="gl-more">Click for full details →</span>
+                  </div>
+                </a>
+              </div>
+            </li>
+          {% elsif item.type == 'position' %}
             {% assign end_epoch = "" %}
             {% if item.end_date %}{% assign end_epoch = item.end_date | date: '%s' %}{% endif %}
             <li class="gl-row" data-type="position" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}" data-company="{{ item.company }}">
@@ -196,6 +226,13 @@ document.addEventListener('DOMContentLoaded', function () {
     var posLaneX = (width * CARD_FRAC) / 2;
     var accLaneX = width - (width * CARD_FRAC) / 2;
 
+    // Education runs on its own inner lane, halfway between the main line
+    // and the left edge of the right-hand cards. That keeps it clear of both
+    // the position cards (left) and project/certification cards (right), so
+    // a degree can run in parallel with jobs and projects without a line
+    // cutting through any card.
+    var eduLaneX = mainX + (width * (1 - CARD_FRAC) - mainX) / 2;
+
     var mainLine = ns('line');
     mainLine.setAttribute('x1', mainX); mainLine.setAttribute('x2', mainX);
     mainLine.setAttribute('y1', 0); mainLine.setAttribute('y2', height);
@@ -282,10 +319,30 @@ document.addEventListener('DOMContentLoaded', function () {
       else projGroups.push({ kind: 'project', rows: [o.i] });
     });
 
+    // Education: a branch like a position, but on its own inner lane so it
+    // can run in parallel with positions and projects. Rows are sorted by
+    // START date only, so the merge-back point is derived from the END date:
+    // it lands just above the first row that started on or before the degree
+    // ended, which makes the branch visibly span every concurrent row. No end
+    // date = still studying: stays open (dashed) up to HEAD.
+    var eduGroups = rows.map(function (r, i) { return { r: r, i: i }; })
+      .filter(function (o) { return o.r.dataset.type === 'education'; })
+      .map(function (o) {
+        var open = o.r.dataset.end === '';
+        var topIdx = o.i;
+        if (!open) {
+          var endEpoch = parseInt(o.r.dataset.end, 10);
+          for (var k = 0; k <= o.i; k++) {
+            if (parseInt(rows[k].dataset.start, 10) <= endEpoch) { topIdx = k; break; }
+          }
+        }
+        return { kind: 'education', rows: [o.i], topIdx: topIdx, open: open };
+      });
+
     // One combined list, sorted by earliest row (= chronological, newest
     // first), so palette assignment reflects true encounter order across
     // both lanes rather than two independent counters.
-    var allGroups = posGroups.concat(projGroups).sort(function (a, b) {
+    var allGroups = posGroups.concat(projGroups, eduGroups).sort(function (a, b) {
       return a.rows[0] - b.rows[0];
     });
 
@@ -293,6 +350,21 @@ document.addEventListener('DOMContentLoaded', function () {
 
     allGroups.forEach(function (g, idx) {
       var color = nextColor(idx);
+
+      if (g.kind === 'education') {
+        var eduIdx = g.rows[0];
+        var eduBottomY = centers[eduIdx] + rows[eduIdx].getBoundingClientRect().height / 2 + DOT_OFFSET;
+        var eduTopY = g.open ? 0 : boundaryY(centers, g.topIdx, 'up', rows);
+        addPath(branchPath(mainX, eduLaneX, eduBottomY, eduTopY, g.open), INK, g.open);
+
+        // The lane sits outside the card, so link it with a short stub at
+        // the card's vertical center and put the commit dot where they meet.
+        var eduCardRect = rows[eduIdx].querySelector('.gl-card').getBoundingClientRect();
+        var eduCardLeft = eduCardRect.left - body.getBoundingClientRect().left;
+        addLine(eduLaneX, centers[eduIdx], eduCardLeft, centers[eduIdx], INK);
+        addDot(eduLaneX, centers[eduIdx], color);
+        return;
+      }
       var bottomIdx = g.rows[g.rows.length - 1];
       var topIdx = g.rows[0];
       var bottomY = boundaryY(centers, bottomIdx, 'down', rows);
