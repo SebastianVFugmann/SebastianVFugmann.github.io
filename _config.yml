@@ -58,6 +58,9 @@ collections:
   projects:
     output: true
     permalink: /projects/:name/
+  education:
+    output: true
+    permalink: /education/:name/
   
 # Author Profile - Displayed in sidebar
 author:
@@ -113,6 +116,12 @@ defaults:
     values:
       layout: project-item
       type: "project"
+  - scope:
+      path: "_collections/_education"
+      type: education
+    values:
+      layout: education-item
+      type: "education"
   
 # Exclude from processing
 # These files/folders won't be processed by Jekyll
