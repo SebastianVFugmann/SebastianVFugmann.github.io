@@ -149,36 +149,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function nextColor(i) { return PALETTE[i % PALETTE.length]; }
 
-  var RADIUS = 16;
-  var DOT_OFFSET = 26;
+  var RADIUS = 16;       // corner radius of the branch-out / merge curves
   var DOT_RADIUS = 9;
-  var DOT_CLEARANCE = DOT_OFFSET + DOT_RADIUS + RADIUS * 2 + 12;
+  // A branch's curves start/end this far from its first/last commit dot, so
+  // the dot always sits on the straight part of the lane and never on a curve.
+  var CURVE_REACH = DOT_RADIUS + RADIUS * 2 + 4;
   var CARD_FRAC = 0.36;  // must match $gl-card width in main.scss
-  var GAP_FRAC = 0.05;
 
   function ns(tag) { return document.createElementNS('http://www.w3.org/2000/svg', tag); }
-
-  // Boundary = midpoint between a row and its immediate neighbor (quick
-  // branch-out / merge points). For rows with no neighbor (first/last in
-  // the whole list), clear past that row's own rendered height plus the
-  // commit dot's footprint, so the curve never cuts through the card or
-  // leaves the bottommost dot floating off the line.
-  function boundaryY(centers, idx, dir, rows) {
-    if (dir === 'up') {
-      if (idx > 0) {
-        var halfHeight = rows[idx].getBoundingClientRect().height / 2;
-        return centers[idx] - halfHeight - DOT_OFFSET;  // ← extend below card
-      }
-      var halfUp = rows[idx].getBoundingClientRect().height / 2;
-      return centers[idx] - halfUp - DOT_CLEARANCE;
-    }
-    if (idx < centers.length - 1) {
-      var halfHeight = rows[idx].getBoundingClientRect().height / 2;
-      return centers[idx] + halfHeight + DOT_OFFSET;  // ← extend below card
-    }
-    var halfDown = rows[idx].getBoundingClientRect().height / 2;
-    return centers[idx] + halfDown + DOT_CLEARANCE;
-  }
 
   function branchPath(mainX, laneX, bottomY, topY, open) {
     var r = RADIUS;
@@ -195,13 +173,12 @@ document.addEventListener('DOMContentLoaded', function () {
     var rows = Array.prototype.slice.call(rail.querySelectorAll('.gl-row'));
     if (!rows.length) return;
 
-    // Reserve enough space above/below the rail so the very first and last
-    // card's branch curves — and their commit dots — have room to render
-    // before hitting the SVG edge.
+    // Reserve room above/below the rail for the first/last branch curves and
+    // the dashed HEAD line, so nothing is clipped by the SVG edge.
     var firstH = rows[0].getBoundingClientRect().height;
     var lastH = rows[rows.length - 1].getBoundingClientRect().height;
-    var topPad = Math.ceil(firstH / 2 + DOT_CLEARANCE + 8);
-    var bottomPad = Math.ceil(lastH / 2 + DOT_CLEARANCE + 8);
+    var topPad = Math.max(64, Math.ceil(CURVE_REACH - firstH / 2 + 8));
+    var bottomPad = Math.max(40, Math.ceil(CURVE_REACH - lastH / 2 + 16));
     rail.style.paddingTop = topPad + 'px';
     rail.style.paddingBottom = bottomPad + 'px';
 
@@ -219,19 +196,17 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     var mainX = width / 2;
+    var bodyLeft = body.getBoundingClientRect().left;
 
-    // Lane x targets each card's OWN horizontal center, so the branch line
-    // runs straight through the card visually — entering from below,
-    // merging out the top — rather than beside it with a separate stub.
-    var posLaneX = (width * CARD_FRAC) / 2;
-    var accLaneX = width - (width * CARD_FRAC) / 2;
-
-    // Education runs on its own inner lane, halfway between the main line
-    // and the left edge of the right-hand cards. That keeps it clear of both
-    // the position cards (left) and project/certification cards (right), so
-    // a degree can run in parallel with jobs and projects without a line
-    // cutting through any card.
-    var eduLaneX = mainX + (width * (1 - CARD_FRAC) - mainX) / 2;
+    // Every branch runs on a lane in the gutter between the main line and the
+    // cards, never through a card. Each commit is a dot ON the lane at the
+    // card's vertical centre, joined to the card by a short stub. Because the
+    // dot is placed on the lane itself (not in the gap between rows), it can't
+    // drift off its line however the rows are spaced.
+    var gutter = width * (1 - 2 * CARD_FRAC) / 2;   // main line -> card edge
+    var posLaneX = mainX - gutter * 0.5;            // left: positions
+    var eduLaneX = mainX + gutter * 0.35;           // right, inner: education
+    var projLaneX = mainX + gutter * 0.75;          // right, outer: projects
 
     var mainLine = ns('line');
     mainLine.setAttribute('x1', mainX); mainLine.setAttribute('x2', mainX);
@@ -262,17 +237,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function addDot(x, y, color) {
       var c = ns('circle');
       c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', DOT_RADIUS);
-      c.setAttribute('fill', color);
-      svg.appendChild(c);
-    }
-
-    // Places a larger commit dot below a card, still on the given lane's
-    // x — so it reads as sitting on that item's branch.
-    function addCommitDot(laneX, rowIdx, color) {
-      var cardHeight = rows[rowIdx].getBoundingClientRect().height;
-      var y = centers[rowIdx] + cardHeight / 2 + DOT_OFFSET;
-      var c = ns('circle');
-      c.setAttribute('cx', laneX); c.setAttribute('cy', y); c.setAttribute('r', DOT_RADIUS);
       c.setAttribute('fill', color);
       svg.appendChild(c);
     }
@@ -316,15 +280,16 @@ document.addEventListener('DOMContentLoaded', function () {
       var month = o.r.dataset.month;
       var last = projGroups[projGroups.length - 1];
       if (last && last.month === month) { last.rows.push(o.i); }
-      else projGroups.push({ kind: 'project', rows: [o.i] });
+      else projGroups.push({ kind: 'project', month: month, rows: [o.i] });
     });
 
-    // Education: a branch like a position, but on its own inner lane so it
-    // can run in parallel with positions and projects. Rows are sorted by
-    // START date only, so the merge-back point is derived from the END date:
-    // it lands just above the first row that started on or before the degree
-    // ended, which makes the branch visibly span every concurrent row. No end
-    // date = still studying: stays open (dashed) up to HEAD.
+    // Education: a branch like a position, but on its own lane so it can run
+    // in parallel with positions and projects. Rows are sorted by START date
+    // only, so the merge-back point is derived from the END date: it lands
+    // just above the first row that started on or before the degree ended,
+    // which makes the branch visibly span every concurrent row (e.g. a TA job
+    // held during the degree). No end date = still studying: stays open
+    // (dashed) up to HEAD.
     var eduGroups = rows.map(function (r, i) { return { r: r, i: i }; })
       .filter(function (o) { return o.r.dataset.type === 'education'; })
       .map(function (o) {
@@ -350,32 +315,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
     allGroups.forEach(function (g, idx) {
       var color = nextColor(idx);
+      var isLeft = g.kind === 'position';
+      var laneX = isLeft ? posLaneX : (g.kind === 'education' ? eduLaneX : projLaneX);
+      var firstIdx = g.kind === 'education' ? g.topIdx : g.rows[0];
+      var lastIdx = g.rows[g.rows.length - 1];
+      var ongoing = g.kind === 'education'
+        ? g.open
+        : g.kind === 'position' && idx === newestPositionIdx && rows[g.rows[0]].dataset.end === '';
 
-      if (g.kind === 'education') {
-        var eduIdx = g.rows[0];
-        var eduBottomY = centers[eduIdx] + rows[eduIdx].getBoundingClientRect().height / 2 + DOT_OFFSET;
-        var eduTopY = g.open ? 0 : boundaryY(centers, g.topIdx, 'up', rows);
-        addPath(branchPath(mainX, eduLaneX, eduBottomY, eduTopY, g.open), INK, g.open);
-
-        // The lane sits outside the card, so link it with a short stub at
-        // the card's vertical center and put the commit dot where they meet.
-        var eduCardRect = rows[eduIdx].querySelector('.gl-card').getBoundingClientRect();
-        var eduCardLeft = eduCardRect.left - body.getBoundingClientRect().left;
-        addLine(eduLaneX, centers[eduIdx], eduCardLeft, centers[eduIdx], INK);
-        addDot(eduLaneX, centers[eduIdx], color);
-        return;
-      }
-      var bottomIdx = g.rows[g.rows.length - 1];
-      var topIdx = g.rows[0];
-      var bottomY = boundaryY(centers, bottomIdx, 'down', rows);
-
-      var laneX = g.kind === 'position' ? posLaneX : accLaneX;
-      var topRow = rows[topIdx];
-      var ongoing = g.kind === 'position' && idx === newestPositionIdx && topRow.dataset.end === '';
-      var topY = ongoing ? 0 : boundaryY(centers, topIdx, 'up', rows);
-
+      // Curves start/end CURVE_REACH beyond the outermost commit dots, which
+      // keeps them inside the first/last card's own height: they can never
+      // run into a neighbouring group's curves or hide behind another card.
+      var bottomY = centers[lastIdx] + CURVE_REACH;
+      var topY = ongoing ? 0 : centers[firstIdx] - CURVE_REACH;
       addPath(branchPath(mainX, laneX, bottomY, topY, ongoing), INK, ongoing);
-      g.rows.forEach(function (rowIdx) { addCommitDot(laneX, rowIdx, color); });
+
+      g.rows.forEach(function (rowIdx) {
+        var cardRect = rows[rowIdx].querySelector('.gl-card').getBoundingClientRect();
+        var cardEdge = (isLeft ? cardRect.right : cardRect.left) - bodyLeft;
+        addLine(laneX, centers[rowIdx], cardEdge, centers[rowIdx], INK);
+        addDot(laneX, centers[rowIdx], color);
+      });
     });
   }
 
