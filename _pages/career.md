@@ -11,9 +11,11 @@ classes: wide
   <div class="gitlog-header">
     <p class="gitlog-branch"><span class="prompt">$</span> git log --graph --all</p>
     <div class="gitlog-legend">
-      <span class="legend-item">— branch = position, project or education</span>
-      <span class="legend-item">● on main = certification</span>
-      <span class="legend-item">● colored = a distinct branch</span>
+      <span class="gl-badge gl-badge--position">position</span>
+      <span class="gl-badge gl-badge--education">education</span>
+      <span class="gl-badge gl-badge--project">project</span>
+      <span class="gl-badge gl-badge--certification">certification</span>
+      <span class="legend-note">One coloured line per role, degree or project. Select a row for details.</span>
     </div>
   </div>
 
@@ -24,111 +26,73 @@ classes: wide
   {% else %}
     <div class="gitlog-body" id="gitlog-body">
       <svg class="gitlog-svg" id="gitlog-svg" aria-hidden="true"></svg>
-      <ol class="gitlog-rail" id="gitlog-rail">
+      <ol class="gitlog-rail" id="gitlog-rail" aria-label="Career timeline, newest first">
         {% for item in all_items %}
           {% assign start_epoch = item.date | date: '%s' %}
           {% assign month_key = item.date | date: '%Y-%m' %}
+          {% assign end_epoch = '' %}
+          {% if item.end_date %}{% assign end_epoch = item.end_date | date: '%s' %}{% endif %}
 
-          {% if item.type == 'education' %}
-            {% assign end_epoch = "" %}
-            {% if item.end_date %}{% assign end_epoch = item.end_date | date: '%s' %}{% endif %}
-            <li class="gl-row" data-type="education" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}">
-              <div class="gl-card">
-                <a class="gl-link" href="{{ item.url | relative_url }}">
-                  <div class="gl-meta">
-                    <span class="gl-badge">education</span>
-                    <span class="gl-date">{{ item.date | date: "%b %Y" }}{% if item.end_date %} – {{ item.end_date | date: "%b %Y" }}{% else %} – present{% endif %}</span>
-                  </div>
-                  <p class="gl-title">{{ item.title }}</p>
-                  {% if item.institution %}<p class="gl-org">{{ item.institution }}</p>{% endif %}
-                  {% if item.tags %}
-                    <div class="gl-tags-compact">
-                      {% for tag in item.tags limit: 3 %}<span class="gl-tag">{{ tag }}</span>{% endfor %}
-                    </div>
-                  {% endif %}
-                  <div class="gl-hover-detail">
-                    {% if item.location %}<p class="gl-detail-location">{{ item.location }}</p>{% endif %}
-                    <p class="gl-preview">{{ item.content | strip_html | truncatewords: 24 }}</p>
-                    {% if item.tags.size > 3 %}
-                      <div class="gl-tags">
-                        {% for tag in item.tags offset: 3 %}<span class="gl-tag">{{ tag }}</span>{% endfor %}
-                      </div>
-                    {% endif %}
-                    <span class="gl-more">Click for full details →</span>
-                  </div>
-                </a>
-              </div>
-            </li>
-          {% elsif item.type == 'position' %}
-            {% assign end_epoch = "" %}
-            {% if item.end_date %}{% assign end_epoch = item.end_date | date: '%s' %}{% endif %}
-            <li class="gl-row" data-type="position" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}" data-company="{{ item.company }}">
-              <div class="gl-card">
-                <a class="gl-link" href="{{ item.url | relative_url }}">
-                  <div class="gl-meta">
-                    <span class="gl-badge">position</span>
-                    <span class="gl-date">{{ item.date | date: "%b %Y" }}{% if item.end_date %} – {{ item.end_date | date: "%b %Y" }}{% else %} – present{% endif %}</span>
-                  </div>
-                  <p class="gl-title">{{ item.title }}</p>
-                  <p class="gl-org">{{ item.company }}</p>
-                  {% if item.tags %}
-                    <div class="gl-tags-compact">
-                      {% for tag in item.tags limit: 3 %}<span class="gl-tag">{{ tag }}</span>{% endfor %}
-                    </div>
-                  {% endif %}
-                  <div class="gl-hover-detail">
-                    {% if item.location %}<p class="gl-detail-location">{{ item.location }}</p>{% endif %}
-                    <p class="gl-preview">{{ item.content | strip_html | truncatewords: 24 }}</p>
-                    {% if item.tags.size > 3 %}
-                      <div class="gl-tags">
-                        {% for tag in item.tags offset: 3 %}<span class="gl-tag">{{ tag }}</span>{% endfor %}
-                      </div>
-                    {% endif %}
-                    <span class="gl-more">Click for full details →</span>
-                  </div>
-                </a>
-              </div>
-            </li>
+          {% comment %} Organisation and tag list live under different keys per type. {% endcomment %}
+          {% if item.type == 'position' %}
+            {% assign org = item.company %}
+            {% assign item_tags = item.tags %}
+          {% elsif item.type == 'education' %}
+            {% assign org = item.institution %}
+            {% assign item_tags = item.tags %}
           {% else %}
-            <li class="gl-row" data-type="{{ item.type }}" data-start="{{ start_epoch }}" data-month="{{ month_key }}">
-              <div class="gl-card">
-                <a class="gl-link" href="{{ item.url | relative_url }}">
-                  <div class="gl-meta">
-                    <span class="gl-badge">{{ item.type }}</span>
-                    <span class="gl-date">{{ item.date | date: "%b %Y" }}</span>
-                  </div>
-                  <p class="gl-title">{{ item.title }}</p>
-                  {% if item.organization %}<p class="gl-org">{{ item.organization }}</p>{% endif %}
-                  {% if item.skills %}
-                    <div class="gl-tags-compact">
-                      {% for skill in item.skills limit: 3 %}<span class="gl-tag">{{ skill }}</span>{% endfor %}
-                    </div>
-                  {% endif %}
-                  <div class="gl-hover-detail">
-                    {% if item.type == 'certification' %}
-                      <div class="gl-chips">
-                        {% if item.credential_id %}<span class="gl-chip">id: {{ item.credential_id }}</span>{% endif %}
-                        {% if item.expiry_date %}<span class="gl-chip">expires {{ item.expiry_date | date: "%b %Y" }}</span>{% endif %}
-                      </div>
-                    {% endif %}
-                    {% if item.type == 'project' %}
-                      <div class="gl-chips">
-                        {% if item.project_value %}<span class="gl-chip">value: {{ item.project_value }}</span>{% endif %}
-                        {% if item.team_size %}<span class="gl-chip">team: {{ item.team_size }}</span>{% endif %}
-                      </div>
-                    {% endif %}
-                    <p class="gl-preview">{{ item.content | strip_html | truncatewords: 20 }}</p>
-                    {% if item.skills.size > 3 %}
-                      <div class="gl-tags">
-                        {% for skill in item.skills offset: 3 %}<span class="gl-tag">{{ skill }}</span>{% endfor %}
-                      </div>
-                    {% endif %}
-                    <span class="gl-more">Click for full details →</span>
-                  </div>
-                </a>
-              </div>
-            </li>
+            {% assign org = item.organization %}
+            {% assign item_tags = item.skills %}
           {% endif %}
+
+          {% comment %} One-line summary: the optional `summary` front matter field, otherwise the first paragraph of the page. {% endcomment %}
+          {% if item.summary and item.summary != '' %}
+            {% assign summary_text = item.summary %}
+          {% else %}
+            {% assign summary_text = item.content | split: '</p>' | first | strip_html | strip_newlines | truncatewords: 28 %}
+          {% endif %}
+
+          {% comment %} Length of a position or degree, worked out at build time (an open-ended one runs to the build date). {% endcomment %}
+          {% assign duration = '' %}
+          {% if item.type == 'position' or item.type == 'education' %}
+            {% assign sy = item.date | date: '%Y' | plus: 0 %}
+            {% assign sm = item.date | date: '%-m' | plus: 0 %}
+            {% if item.end_date %}
+              {% assign ey = item.end_date | date: '%Y' | plus: 0 %}
+              {% assign em = item.end_date | date: '%-m' | plus: 0 %}
+            {% else %}
+              {% assign ey = site.time | date: '%Y' | plus: 0 %}
+              {% assign em = site.time | date: '%-m' | plus: 0 %}
+            {% endif %}
+            {% assign total_months = ey | minus: sy | times: 12 | plus: em | minus: sm | plus: 1 %}
+            {% assign yrs = total_months | divided_by: 12 %}
+            {% assign mos = total_months | modulo: 12 %}
+            {% capture duration %}{% if yrs > 0 %}{{ yrs }} yr{% if yrs != 1 %}s{% endif %}{% endif %}{% if mos > 0 %}{% if yrs > 0 %} {% endif %}{{ mos }} mo{% if mos != 1 %}s{% endif %}{% endif %}{% endcapture %}
+          {% endif %}
+
+          <li class="gl-row" data-type="{{ item.type }}" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}"{% if item.type == 'position' %} data-company="{{ item.company | escape }}"{% endif %}>
+            <a class="gl-link" href="{{ item.url | relative_url }}">
+              <div class="gl-when">
+                <span class="gl-badge gl-badge--{{ item.type }}">{{ item.type }}</span>
+                <span class="gl-date">{{ item.date | date: "%b %Y" }}{% if item.type == 'position' or item.type == 'education' %} – {% if item.end_date %}{{ item.end_date | date: "%b %Y" }}{% else %}present{% endif %}{% endif %}</span>
+                {% if duration != '' %}<span class="gl-dur">{{ duration }}</span>{% endif %}
+              </div>
+              <div class="gl-main">
+                <p class="gl-title">{{ item.title }}</p>
+                {% if org %}<p class="gl-org">{{ org }}</p>{% endif %}
+                {% if summary_text != '' %}<p class="gl-summary">{{ summary_text }}</p>{% endif %}
+              </div>
+              <div class="gl-tags">
+                {% if item_tags %}
+                  {% comment %} Wide screens show 3 tags plus "+N"; phones show 2 tags plus their own "+N". {% endcomment %}
+                  {% for tag in item_tags limit: 3 %}<span class="gl-tag{% if forloop.index == 3 %} gl-tag--3rd{% endif %}">{{ tag }}</span>{% endfor %}
+                  {% if item_tags.size > 3 %}{% assign extra_tags = item_tags.size | minus: 3 %}<span class="gl-tag gl-tag--more gl-tag--wide">+{{ extra_tags }}</span>{% endif %}
+                  {% if item_tags.size > 2 %}{% assign extra_tags_sm = item_tags.size | minus: 2 %}<span class="gl-tag gl-tag--more gl-tag--narrow">+{{ extra_tags_sm }}</span>{% endif %}
+                {% endif %}
+              </div>
+              <span class="gl-chevron" aria-hidden="true">&rsaquo;</span>
+            </a>
+          </li>
         {% endfor %}
       </ol>
     </div>
@@ -140,238 +104,242 @@ document.addEventListener('DOMContentLoaded', function () {
   var body = document.getElementById('gitlog-body');
   var rail = document.getElementById('gitlog-rail');
   var svg = document.getElementById('gitlog-svg');
-  if (!rail || !svg) return;
+  if (!body || !rail || !svg) return;
 
   var INK = '#14171A';
-  var PALETTE = ['#059669', '#D97706', '#0891B2', '#C026D3', '#65A30D'];
-  // Add more hex values here any time — everything below reads from this
-  // one array, so nothing else needs to change to make use of a new color.
+  // Branch colours rotate. They are chosen to stay clear of the fixed type-badge
+  // hues (blue / violet / amber / grey) and to keep >= 3:1 contrast on white.
+  // Add more hex values here any time; everything reads from this one array.
+  var PALETTE = ['#059669', '#E11D48', '#EA580C', '#4D7C0F', '#DB2777', '#0F766E'];
 
-  function nextColor(i) { return PALETTE[i % PALETTE.length]; }
-
-  var RADIUS = 16;       // corner radius of the branch-out / merge curves
-  var DOT_RADIUS = 9;
-  // A branch's curves start/end this far from its first/last commit dot, so
-  // the dot always sits on the straight part of the lane and never on a curve.
-  var CURVE_REACH = DOT_RADIUS + RADIUS * 2 + 4;
-  var CARD_FRAC = 0.36;  // must match $gl-card width in main.scss
+  var DOT = 6;                       // commit dot radius
+  var RADIUS = 12;                   // corner radius of branch-out / merge curves
+  var REACH = DOT + RADIUS * 2 + 4;  // a curve starts/ends this far from its outermost dot
+  var LINE = 2.5;                    // branch line width
+  var MAIN_X = 14;                   // x of the main line
+  var STEP = 18;                     // lane spacing (shrinks on narrow screens)
+  var MERGE_GAP = 60 * 86400;        // same-company roles <= 60 days apart share a branch
+  var MONO = '"JetBrains Mono", "SF Mono", Menlo, Consolas, monospace';
 
   function ns(tag) { return document.createElementNS('http://www.w3.org/2000/svg', tag); }
 
-  function branchPath(mainX, laneX, bottomY, topY, open) {
-    var r = RADIUS;
-    var d = 'M ' + mainX + ' ' + bottomY +
-      ' C ' + mainX + ' ' + (bottomY - r) + ', ' + laneX + ' ' + (bottomY - r) + ', ' + laneX + ' ' + (bottomY - 2 * r) +
-      ' L ' + laneX + ' ' + (open ? 0 : topY + 2 * r);
-    if (!open) {
-      d += ' C ' + laneX + ' ' + (topY + r) + ', ' + mainX + ' ' + (topY + r) + ', ' + mainX + ' ' + topY;
+  // ---- 1. Identity: which rows belong to ONE branch (explicit keys, never overlap) ----
+  function buildGroups(rows) {
+    var info = rows.map(function (r, i) {
+      var e = r.dataset.end;
+      return { i: i, type: r.dataset.type, start: +r.dataset.start, end: e === '' ? null : +e,
+               company: r.dataset.company, month: r.dataset.month };
+    });
+    var groups = [];
+
+    // Positions: same company, and the next role starts within MERGE_GAP of the
+    // previous one's end. Rows in between (another job, a certificate) don't matter.
+    info.filter(function (o) { return o.type === 'position'; })
+      .sort(function (a, b) { return a.start - b.start; })
+      .forEach(function (p) {
+        var g = groups.filter(function (g) {
+          return g.kind === 'position' && g.company === p.company && !g.open && p.start - g.endE <= MERGE_GAP;
+        })[0];
+        if (g) {
+          g.rows.push(p.i);
+          if (p.end === null) g.open = true; else g.endE = Math.max(g.endE, p.end);
+        } else {
+          groups.push({ kind: 'position', company: p.company, rows: [p.i], open: p.end === null, endE: p.end || 0 });
+        }
+      });
+
+    // Projects: consecutive rows from the same month share a branch.
+    var lastProject = null;
+    info.filter(function (o) { return o.type === 'project'; }).forEach(function (o) {
+      if (lastProject && lastProject.month === o.month) lastProject.rows.push(o.i);
+      else { lastProject = { kind: 'project', month: o.month, rows: [o.i], open: false, endE: null }; groups.push(lastProject); }
+    });
+
+    // Education: one branch per entry.
+    info.filter(function (o) { return o.type === 'education'; }).forEach(function (o) {
+      groups.push({ kind: 'education', rows: [o.i], open: o.end === null, endE: o.end });
+    });
+
+    groups.forEach(function (g) {
+      g.rows.sort(function (a, b) { return a - b; });
+      var first = g.rows[0];
+      g.last = g.rows[g.rows.length - 1];
+      g.top = first;
+      // A closed branch merges back just above the first row that started before
+      // it ended, so it visibly spans everything that ran in parallel.
+      if (!g.open && g.endE) {
+        for (var k = 0; k <= first; k++) { if (info[k].start <= g.endE) { g.top = k; break; } }
+      }
+      g.allocTop = g.open ? -1 : g.top;   // open branches reach HEAD at the very top
+    });
+    return groups.sort(function (a, b) { return a.allocTop - b.allocTop || a.last - b.last; });
+  }
+
+  // ---- 2. Lanes: first lane that is free for the group's whole vertical span ----
+  function firstFree(lanes, g) {
+    var k = 0;
+    for (; k < lanes.length; k++) {
+      if (lanes[k].every(function (o) { return o.last < g.allocTop || g.last < o.top; })) break;
     }
-    return d;
+    return k;
   }
 
   function draw() {
     var rows = Array.prototype.slice.call(rail.querySelectorAll('.gl-row'));
     if (!rows.length) return;
 
-    // Reserve room above/below the rail for the first/last branch curves and
-    // the dashed HEAD line, so nothing is clipped by the SVG edge.
+    var groups = buildGroups(rows);
+    var lanes = [];
+    groups.forEach(function (g, idx) {
+      var k = firstFree(lanes, g);
+      if (k === lanes.length) lanes.push([]);
+      lanes[k].push({ top: g.allocTop, last: g.last });
+      g.lane = k;
+      g.color = PALETTE[idx % PALETTE.length];
+      g.rows.forEach(function (i) {
+        rows[i].dataset.g = idx;
+        rows[i].style.setProperty('--c', g.color);
+      });
+    });
+    var inGroup = {};
+    groups.forEach(function (g) { g.rows.forEach(function (i) { inGroup[i] = true; }); });
+    rows.forEach(function (r, i) {
+      if (inGroup[i]) return;               // certificates: a dot on the main line
+      r.dataset.g = 'main';
+      r.style.setProperty('--c', INK);
+    });
+
+    // Reserve a strip on the left for the graph. The lane step shrinks on narrow
+    // screens so the strip never takes more than about a third of the width.
+    var width = body.clientWidth;
+    var maxStrip = Math.min(140, width * 0.34);
+    var step = Math.max(10, Math.min(STEP, (maxStrip - MAIN_X - 20) / Math.max(1, lanes.length)));
+    rail.style.paddingLeft = Math.round(MAIN_X + step * lanes.length + 20) + 'px';
+
+    // Measure after the padding is set, because it changes how the text wraps.
     var firstH = rows[0].getBoundingClientRect().height;
     var lastH = rows[rows.length - 1].getBoundingClientRect().height;
-    var topPad = Math.max(64, Math.ceil(CURVE_REACH - firstH / 2 + 8));
-    var bottomPad = Math.max(40, Math.ceil(CURVE_REACH - lastH / 2 + 16));
-    rail.style.paddingTop = topPad + 'px';
-    rail.style.paddingBottom = bottomPad + 'px';
+    rail.style.paddingTop = Math.max(40, Math.ceil(REACH - firstH / 2 + 8)) + 'px';
+    rail.style.paddingBottom = Math.max(24, Math.ceil(REACH - lastH / 2 + 12)) + 'px';
 
     var railRect = rail.getBoundingClientRect();
     var height = rail.offsetHeight;
-    var width = body.clientWidth;
     svg.setAttribute('width', width);
     svg.setAttribute('height', height);
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     while (svg.firstChild) svg.removeChild(svg.firstChild);
 
-    var centers = rows.map(function (r) {
-      var rect = r.getBoundingClientRect();
-      return (rect.top - railRect.top) + rect.height / 2;
+    // Each commit dot sits level with its row's title (first line), like the
+    // message line in a git log, however tall the row is.
+    var anchors = rows.map(function (r) {
+      var title = r.querySelector('.gl-title');
+      var b = title.getBoundingClientRect();
+      var lh = parseFloat(window.getComputedStyle(title).lineHeight) || b.height;
+      return (b.top - railRect.top) + Math.min(lh, b.height) / 2;
     });
 
-    var mainX = width / 2;
-    var bodyLeft = body.getBoundingClientRect().left;
-
-    // Every branch runs on a lane in the gutter between the main line and the
-    // cards, never through a card. Each commit is a dot ON the lane at the
-    // card's vertical centre, joined to the card by a short stub. Because the
-    // dot is placed on the lane itself (not in the gap between rows), it can't
-    // drift off its line however the rows are spaced.
-    var gutter = width * (1 - 2 * CARD_FRAC) / 2;   // main line -> card edge
-    var posLaneX = mainX - gutter * 0.5;            // left: positions
-    var eduLaneX = mainX + gutter * 0.35;           // right, inner: education
-    var projLaneX = mainX + gutter * 0.75;          // right, outer: projects
-
-    var mainLine = ns('line');
-    mainLine.setAttribute('x1', mainX); mainLine.setAttribute('x2', mainX);
-    mainLine.setAttribute('y1', 0); mainLine.setAttribute('y2', height);
-    mainLine.setAttribute('stroke', INK);
-    mainLine.setAttribute('stroke-width', 3);
-    svg.appendChild(mainLine);
-
-    function addPath(d, color, dashed) {
-      var p = ns('path');
-      p.setAttribute('d', d);
-      p.setAttribute('stroke', color);
-      p.setAttribute('stroke-width', 3);
-      p.setAttribute('fill', 'none');
-      if (dashed) p.setAttribute('stroke-dasharray', '4,4');
-      svg.appendChild(p);
-    }
-
-    function addLine(x1, y1, x2, y2, color) {
+    function tag(el, g) { el.setAttribute('data-g', g); svg.appendChild(el); }
+    function line(x1, y1, x2, y2, color, w, dashed, g) {
       var l = ns('line');
-      l.setAttribute('x1', x1); l.setAttribute('y1', y1);
-      l.setAttribute('x2', x2); l.setAttribute('y2', y2);
-      l.setAttribute('stroke', color);
-      l.setAttribute('stroke-width', 2);
-      svg.appendChild(l);
+      l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+      l.setAttribute('stroke', color); l.setAttribute('stroke-width', w);
+      if (dashed) l.setAttribute('stroke-dasharray', '4,4');
+      tag(l, g);
     }
-
-    function addDot(x, y, color) {
+    function dot(x, y, color, g) {
       var c = ns('circle');
-      c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', DOT_RADIUS);
-      c.setAttribute('fill', color);
-      svg.appendChild(c);
+      c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', DOT);
+      c.setAttribute('fill', color); c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', 2);
+      tag(c, g);
+    }
+    function path(d, color, g) {
+      var p = ns('path');
+      p.setAttribute('d', d); p.setAttribute('stroke', color); p.setAttribute('stroke-width', LINE); p.setAttribute('fill', 'none');
+      tag(p, g);
+    }
+    function headPill(x, color, g) {
+      var w = 36, h = 16;
+      var r = ns('rect');
+      r.setAttribute('x', x - w / 2); r.setAttribute('y', 2); r.setAttribute('width', w); r.setAttribute('height', h);
+      r.setAttribute('rx', 8); r.setAttribute('fill', color);
+      tag(r, g);
+      var t = ns('text');
+      t.setAttribute('x', x); t.setAttribute('y', 2 + h / 2 + 3.2); t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('font-size', 9); t.setAttribute('font-weight', 700); t.setAttribute('fill', '#fff');
+      t.setAttribute('font-family', MONO);
+      t.textContent = 'HEAD';
+      tag(t, g);
     }
 
-    // Certifications: a single point in time, not a branch — a neutral dot
-    // directly on the main line with a straight connector out to the card.
-    var certRows = rows.map(function (r, i) { return { r: r, i: i }; })
-      .filter(function (o) { return o.r.dataset.type === 'certification'; });
+    line(MAIN_X, 0, MAIN_X, height, INK, 3, false, 'main');
 
-    certRows.forEach(function (o) {
-      var y = centers[o.i];
-      var cardRect = o.r.querySelector('.gl-card').getBoundingClientRect();
-      var bodyRect = body.getBoundingClientRect();
-      var certCardX = (cardRect.left - bodyRect.left) + cardRect.width / 2;
-      addLine(mainX, y, certCardX, y, INK);
-      addDot(mainX, y, INK);
+    var headGroup = -1;
+    groups.forEach(function (g, idx) {
+      if (g.open && (headGroup < 0 || g.rows[0] < groups[headGroup].rows[0])) headGroup = idx;
     });
 
-    // Positions: consecutive same-company positions (ignoring non-position
-    // rows in between) merge into one branch with multiple commits inside
-    // it. The current role, if it has no end date, stays open with a
-    // dashed line to the top (HEAD).
-    var positions = rows.map(function (r, i) { return { r: r, i: i }; })
-      .filter(function (o) { return o.r.dataset.type === 'position'; });
-
-    var posGroups = [];
-    positions.forEach(function (o) {
-      var company = o.r.dataset.company;
-      var last = posGroups[posGroups.length - 1];
-      if (last && last.company === company) { last.rows.push(o.i); }
-      else posGroups.push({ kind: 'position', company: company, rows: [o.i] });
+    groups.forEach(function (g, idx) {
+      var x = MAIN_X + step * (g.lane + 1);
+      var bottomY = anchors[g.last] + REACH;
+      var topY = anchors[g.top] - REACH;
+      var r = RADIUS;
+      var curveIn = 'M ' + MAIN_X + ' ' + bottomY +
+        ' C ' + MAIN_X + ' ' + (bottomY - r) + ', ' + x + ' ' + (bottomY - r) + ', ' + x + ' ' + (bottomY - 2 * r);
+      if (g.open) {
+        // Solid up to the newest commit, dashed from there to HEAD.
+        var newest = anchors[g.rows[0]];
+        path(curveIn + ' L ' + x + ' ' + newest, g.color, idx);
+        line(x, newest, x, idx === headGroup ? 18 : 0, g.color, LINE, true, idx);
+        if (idx === headGroup) headPill(x, g.color, idx);
+      } else {
+        path(curveIn + ' L ' + x + ' ' + (topY + 2 * r) +
+          ' C ' + x + ' ' + (topY + r) + ', ' + MAIN_X + ' ' + (topY + r) + ', ' + MAIN_X + ' ' + topY, g.color, idx);
+      }
+      g.rows.forEach(function (i) { dot(x, anchors[i], g.color, idx); });
     });
 
-    // Projects: grouped by consecutive same-month, same branch/merge
-    // treatment as positions.
-    var projRows = rows.map(function (r, i) { return { r: r, i: i }; })
-      .filter(function (o) { return o.r.dataset.type === 'project'; });
-
-    var projGroups = [];
-    projRows.forEach(function (o) {
-      var month = o.r.dataset.month;
-      var last = projGroups[projGroups.length - 1];
-      if (last && last.month === month) { last.rows.push(o.i); }
-      else projGroups.push({ kind: 'project', month: month, rows: [o.i] });
-    });
-
-    // Education: a branch like a position, but on its own lane so it can run
-    // in parallel with positions and projects. Rows are sorted by START date
-    // only, so the merge-back point is derived from the END date: it lands
-    // just above the first row that started on or before the degree ended,
-    // which makes the branch visibly span every concurrent row (e.g. a TA job
-    // held during the degree). No end date = still studying: stays open
-    // (dashed) up to HEAD.
-    var eduGroups = rows.map(function (r, i) { return { r: r, i: i }; })
-      .filter(function (o) { return o.r.dataset.type === 'education'; })
-      .map(function (o) {
-        var open = o.r.dataset.end === '';
-        var topIdx = o.i;
-        if (!open) {
-          var endEpoch = parseInt(o.r.dataset.end, 10);
-          for (var k = 0; k <= o.i; k++) {
-            if (parseInt(rows[k].dataset.start, 10) <= endEpoch) { topIdx = k; break; }
-          }
-        }
-        return { kind: 'education', rows: [o.i], topIdx: topIdx, open: open };
-      });
-
-    // One combined list, sorted by earliest row (= chronological, newest
-    // first), so palette assignment reflects true encounter order across
-    // both lanes rather than two independent counters.
-    var allGroups = posGroups.concat(projGroups, eduGroups).sort(function (a, b) {
-      return a.rows[0] - b.rows[0];
-    });
-
-    var newestPositionIdx = allGroups.findIndex(function (g) { return g.kind === 'position'; });
-
-    allGroups.forEach(function (g, idx) {
-      var color = nextColor(idx);
-      var isLeft = g.kind === 'position';
-      var laneX = isLeft ? posLaneX : (g.kind === 'education' ? eduLaneX : projLaneX);
-      var firstIdx = g.kind === 'education' ? g.topIdx : g.rows[0];
-      var lastIdx = g.rows[g.rows.length - 1];
-      var ongoing = g.kind === 'education'
-        ? g.open
-        : g.kind === 'position' && idx === newestPositionIdx && rows[g.rows[0]].dataset.end === '';
-
-      // Curves start/end CURVE_REACH beyond the outermost commit dots, which
-      // keeps them inside the first/last card's own height: they can never
-      // run into a neighbouring group's curves or hide behind another card.
-      var bottomY = centers[lastIdx] + CURVE_REACH;
-      var topY = ongoing ? 0 : centers[firstIdx] - CURVE_REACH;
-      addPath(branchPath(mainX, laneX, bottomY, topY, ongoing), INK, ongoing);
-
-      g.rows.forEach(function (rowIdx) {
-        var cardRect = rows[rowIdx].querySelector('.gl-card').getBoundingClientRect();
-        var cardEdge = (isLeft ? cardRect.right : cardRect.left) - bodyLeft;
-        addLine(laneX, centers[rowIdx], cardEdge, centers[rowIdx], INK);
-        addDot(laneX, centers[rowIdx], color);
-      });
+    rows.forEach(function (r, i) {
+      if (!inGroup[i]) dot(MAIN_X, anchors[i], INK, 'main');
     });
   }
+
+  // Hovering or focusing a row dims every other branch, so it is obvious which
+  // line belongs to which entry. Handlers are attached once; draw() re-tags the SVG.
+  function focusBranch(g) {
+    Array.prototype.forEach.call(svg.querySelectorAll('[data-g]'), function (el) {
+      var k = el.getAttribute('data-g');
+      el.style.opacity = (k === 'main' || k === g) ? 1 : 0.15;
+    });
+  }
+  function clearFocus() {
+    Array.prototype.forEach.call(svg.querySelectorAll('[data-g]'), function (el) { el.style.opacity = ''; });
+  }
+  Array.prototype.forEach.call(rail.querySelectorAll('.gl-row'), function (row) {
+    row.addEventListener('mouseenter', function () { focusBranch(row.dataset.g); });
+    row.addEventListener('mouseleave', clearFocus);
+    row.addEventListener('focusin', function () { focusBranch(row.dataset.g); });
+    row.addEventListener('focusout', clearFocus);
+  });
 
   draw();
 
-  // Flip the hover-detail panel above the card instead of below when there
-  // isn't enough viewport space beneath it — otherwise the last row (and
-  // any row near the bottom of the screen) gets clipped or pushes in a
-  // scrollbar.
-  function setupHoverFlip() {
-    var cards = rail.querySelectorAll('.gl-card');
-    cards.forEach(function (card) {
-      var detail = card.querySelector('.gl-hover-detail');
-      if (!detail) return;
-
-      function check() {
-        card.classList.remove('gl-flip-up');
-        var rect = card.getBoundingClientRect();
-        var neededSpace = detail.scrollHeight + 16;
-        var spaceBelow = window.innerHeight - rect.bottom;
-        if (spaceBelow < neededSpace) {
-          card.classList.add('gl-flip-up');
-        }
-      }
-
-      card.addEventListener('mouseenter', check);
-      card.addEventListener('focusin', check);
-    });
+  // Redraw whenever the layout can have changed: window resize, text wrapping,
+  // web fonts arriving late, or switching to print layout.
+  var pending = false;
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(function () { pending = false; draw(); });
   }
-  setupHoverFlip();
-
-  var resizeTimer;
-  window.addEventListener('resize', function () {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(draw, 150);
-  });
-  window.addEventListener('load', draw);
+  if (window.ResizeObserver) new ResizeObserver(schedule).observe(rail);
+  else window.addEventListener('resize', schedule);
+  window.addEventListener('load', schedule);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+  window.addEventListener('beforeprint', schedule);
+  window.addEventListener('afterprint', schedule);
+  if (window.matchMedia) {
+    var printQuery = window.matchMedia('print');
+    if (printQuery.addEventListener) printQuery.addEventListener('change', schedule);
+  }
 });
 </script>
