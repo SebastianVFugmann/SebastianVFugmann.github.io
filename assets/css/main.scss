@@ -43,6 +43,36 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   margin-right: 6px;
 }
 
+/* Career summary strip: same type as the legend. The separator trails its item,
+   so a wrapped line never starts with a dot. */
+.gitlog-stats {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  font-family: $gl-mono;
+  font-size: 0.75em;
+  color: $gl-text-muted;
+}
+
+.gitlog-stats li {
+  margin: 0;
+  font-size: 1em;
+  white-space: nowrap;
+}
+
+.gitlog-stats li:not(:last-child)::after {
+  content: "\00B7";
+  margin: 0 8px;
+}
+
+.gitlog-stats strong {
+  color: $gl-ink;
+  font-weight: 600;
+}
+
 .gitlog-legend {
   display: flex;
   flex-wrap: wrap;
@@ -73,6 +103,7 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   position: absolute;
   top: 0;
   left: 0;
+  max-width: 100%;   /* without the script an empty SVG is 300px wide */
   pointer-events: none;
   z-index: 0;
 }

@@ -8,8 +8,70 @@ classes: wide
 
 <div class="gitlog">
 
+  {% comment %}
+    Career summary, worked out at build time like the row durations below.
+    Experience is the union of the position ranges in whole months (first and
+    last month included): walking the jobs oldest first, only months after the
+    last one already counted are added, so overlaps are never counted twice.
+    Open-ended jobs run to the build date; months in the future are not counted.
+  {% endcomment %}
+  {% assign now_year = site.time | date: '%Y' | plus: 0 %}
+  {% assign now_month = site.time | date: '%-m' | plus: 0 %}
+  {% assign now_index = now_year | times: 12 | plus: now_month %}
+  {% assign exp_months = 0 %}
+  {% assign counted_to = 0 %}
+  {% assign employer_count = 0 %}
+  {% assign employers_seen = '|' %}
+  {% assign jobs_oldest_first = site.positions | sort: 'date' %}
+  {% for job in jobs_oldest_first %}
+    {% assign m = job.date | date: '%-m' | plus: 0 %}
+    {% assign from = job.date | date: '%Y' | times: 12 | plus: m %}
+    {% if from > now_index %}{% continue %}{% endif %}
+    {% assign to = now_index %}
+    {% if job.end_date %}
+      {% assign m = job.end_date | date: '%-m' | plus: 0 %}
+      {% assign to = job.end_date | date: '%Y' | times: 12 | plus: m %}
+      {% if to > now_index %}{% assign to = now_index %}{% endif %}
+    {% endif %}
+    {% if from <= counted_to %}{% assign from = counted_to | plus: 1 %}{% endif %}
+    {% if to >= from %}
+      {% assign exp_months = to | minus: from | plus: 1 | plus: exp_months %}
+      {% assign counted_to = to %}
+    {% endif %}
+
+    {% assign employer = job.company | strip | downcase %}
+    {% assign employer_key = '|' | append: employer | append: '|' %}
+    {% unless employer == '' or employers_seen contains employer_key %}
+      {% assign employers_seen = employers_seen | append: employer | append: '|' %}
+      {% assign employer_count = employer_count | plus: 1 %}
+    {% endunless %}
+  {% endfor %}
+
+  {% comment %} Whole years, rounded down; months only while under a year. {% endcomment %}
+  {% assign exp_years = exp_months | divided_by: 12 %}
+  {% if exp_years > 1 %}
+    {% assign exp_text = exp_years | append: ' yrs' %}
+  {% elsif exp_years == 1 %}
+    {% assign exp_text = '1 yr' %}
+  {% elsif exp_months > 1 %}
+    {% assign exp_text = exp_months | append: ' mos' %}
+  {% else %}
+    {% assign exp_text = '1 mo' %}
+  {% endif %}
+  {% assign degree_count = site.education.size %}
+  {% assign cert_count = site.certifications.size %}
+  {% assign stat_total = exp_months | plus: employer_count | plus: degree_count | plus: cert_count %}
+
   <div class="gitlog-header">
     <p class="gitlog-branch"><span class="prompt">$</span> git log --graph --all</p>
+    {% if stat_total > 0 %}
+      <ul class="gitlog-stats" aria-label="Career summary">
+        {% if exp_months > 0 %}<li><strong>{{ exp_text }}</strong>{{ ' experience' }}</li>{% endif %}
+        {% if employer_count > 0 %}<li><strong>{{ employer_count }}</strong>{{ ' employer' }}{% if employer_count > 1 %}s{% endif %}</li>{% endif %}
+        {% if degree_count > 0 %}<li><strong>{{ degree_count }}</strong>{{ ' degree' }}{% if degree_count > 1 %}s{% endif %}</li>{% endif %}
+        {% if cert_count > 0 %}<li><strong>{{ cert_count }}</strong>{{ ' certification' }}{% if cert_count > 1 %}s{% endif %}</li>{% endif %}
+      </ul>
+    {% endif %}
     <div class="gitlog-legend">
       <span class="gl-badge gl-badge--position">position</span>
       <span class="gl-badge gl-badge--education">education</span>
