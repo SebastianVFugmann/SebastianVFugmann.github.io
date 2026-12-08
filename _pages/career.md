@@ -67,7 +67,11 @@ classes: wide
             {% assign total_months = ey | minus: sy | times: 12 | plus: em | minus: sm | plus: 1 %}
             {% assign yrs = total_months | divided_by: 12 %}
             {% assign mos = total_months | modulo: 12 %}
-            {% capture duration %}{% if yrs > 0 %}{{ yrs }} yr{% if yrs != 1 %}s{% endif %}{% endif %}{% if mos > 0 %}{% if yrs > 0 %} {% endif %}{{ mos }} mo{% if mos != 1 %}s{% endif %}{% endif %}{% endcapture %}
+            {% assign yrs_text = '' %}
+            {% assign mos_text = '' %}
+            {% if yrs == 1 %}{% assign yrs_text = '1 yr' %}{% elsif yrs > 1 %}{% assign yrs_text = yrs | append: ' yrs' %}{% endif %}
+            {% if mos == 1 %}{% assign mos_text = '1 mo' %}{% elsif mos > 1 %}{% assign mos_text = mos | append: ' mos' %}{% endif %}
+            {% assign duration = yrs_text | append: ' ' | append: mos_text | strip %}
           {% endif %}
 
           <li class="gl-row" data-type="{{ item.type }}" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}"{% if item.type == 'position' %} data-company="{{ item.company | escape }}"{% endif %}>
