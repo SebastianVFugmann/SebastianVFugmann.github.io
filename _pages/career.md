@@ -136,7 +136,10 @@ classes: wide
             {% assign duration = yrs_text | append: ' ' | append: mos_text | strip %}
           {% endif %}
 
-          <li class="gl-row" data-type="{{ item.type }}" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}"{% if item.type == 'position' %} data-company="{{ item.company | escape }}"{% endif %}>
+          {% comment %} File name without extension: what `during` refers to. {% endcomment %}
+          {% assign file_slug = item.relative_path | split: '/' | last | replace: '.markdown', '' | replace: '.md', '' %}
+
+          <li class="gl-row" data-type="{{ item.type }}" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}" data-slug="{{ file_slug | escape }}"{% if item.during %} data-during="{{ item.during | strip | escape }}"{% endif %}{% if item.type == 'position' %} data-company="{{ item.company | escape }}"{% endif %}>
             <a class="gl-link" href="{{ item.url | relative_url }}">
               <div class="gl-when">
                 <span class="gl-badge gl-badge--{{ item.type }}">{{ item.type }}</span>
@@ -194,9 +197,21 @@ document.addEventListener('DOMContentLoaded', function () {
     var info = rows.map(function (r, i) {
       var e = r.dataset.end;
       return { i: i, type: r.dataset.type, start: +r.dataset.start, end: e === '' ? null : +e,
-               company: r.dataset.company, month: r.dataset.month };
+               company: r.dataset.company, month: r.dataset.month, slug: r.dataset.slug,
+               during: r.dataset.during || '', host: null };
     });
     var groups = [];
+
+    // Optional `during` front matter: a certificate or project becomes a commit on
+    // that position's branch. Ignored unless the value is a position's file name and
+    // the entry's date falls within that job.
+    var positions = Object.create(null);
+    info.forEach(function (o) { if (o.type === 'position') positions[o.slug] = o; });
+    info.forEach(function (o) {
+      if (o.type !== 'certification' && o.type !== 'project') return;
+      var p = positions[o.during];
+      if (p && o.start >= p.start && (p.end === null || o.start <= p.end)) o.host = p;
+    });
 
     // Positions: same company, and the next role starts within MERGE_GAP of the
     // previous one's end. Rows in between (another job, a certificate) don't matter.
@@ -216,7 +231,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Projects: consecutive rows from the same month share a branch.
     var lastProject = null;
-    info.filter(function (o) { return o.type === 'project'; }).forEach(function (o) {
+    info.filter(function (o) { return o.type === 'project' && !o.host; }).forEach(function (o) {
       if (lastProject && lastProject.month === o.month) lastProject.rows.push(o.i);
       else { lastProject = { kind: 'project', month: o.month, rows: [o.i], open: false, endE: null }; groups.push(lastProject); }
     });
@@ -224,6 +239,14 @@ document.addEventListener('DOMContentLoaded', function () {
     // Education: one branch per entry.
     info.filter(function (o) { return o.type === 'education'; }).forEach(function (o) {
       groups.push({ kind: 'education', rows: [o.i], open: o.end === null, endE: o.end });
+    });
+
+    // `during` rows join the branch their position is on.
+    info.forEach(function (o) {
+      if (!o.host) return;
+      groups.forEach(function (g) {
+        if (g.rows.indexOf(o.host.i) >= 0) g.rows.push(o.i);
+      });
     });
 
     groups.forEach(function (g) {
