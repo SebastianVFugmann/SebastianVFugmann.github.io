@@ -139,28 +139,27 @@ classes: wide
           {% comment %} File name without extension: what `during` refers to. {% endcomment %}
           {% assign file_slug = item.relative_path | split: '/' | last | replace: '.markdown', '' | replace: '.md', '' %}
 
-          <li class="gl-row" data-type="{{ item.type }}" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}" data-slug="{{ file_slug | escape }}"{% if item.during %} data-during="{{ item.during | strip | escape }}"{% endif %}{% if item.type == 'position' %} data-company="{{ item.company | escape }}"{% endif %}>
-            <a class="gl-link" href="{{ item.url | relative_url }}">
-              <div class="gl-when">
-                <span class="gl-badge gl-badge--{{ item.type }}">{{ item.type }}</span>
-                <span class="gl-date">{{ item.date | date: "%b %Y" }}{% if item.type == 'position' or item.type == 'education' %} – {% if item.end_date %}{{ item.end_date | date: "%b %Y" }}{% else %}present{% endif %}{% endif %}</span>
-                {% if duration != '' %}<span class="gl-dur">{{ duration }}</span>{% endif %}
-              </div>
-              <div class="gl-main">
-                <p class="gl-title">{{ item.title }}</p>
-                {% if org %}<p class="gl-org">{{ org }}</p>{% endif %}
-                {% if summary_text != '' %}<p class="gl-summary">{{ summary_text }}</p>{% endif %}
-              </div>
-              <div class="gl-tags">
-                {% if item_tags %}
-                  {% comment %} Wide screens show 3 tags plus "+N"; phones show 2 tags plus their own "+N". {% endcomment %}
-                  {% for tag in item_tags limit: 3 %}<span class="gl-tag{% if forloop.index == 3 %} gl-tag--3rd{% endif %}">{{ tag }}</span>{% endfor %}
-                  {% if item_tags.size > 3 %}{% assign extra_tags = item_tags.size | minus: 3 %}<span class="gl-tag gl-tag--more gl-tag--wide">+{{ extra_tags }}</span>{% endif %}
-                  {% if item_tags.size > 2 %}{% assign extra_tags_sm = item_tags.size | minus: 2 %}<span class="gl-tag gl-tag--more gl-tag--narrow">+{{ extra_tags_sm }}</span>{% endif %}
-                {% endif %}
-              </div>
-              <span class="gl-chevron" aria-hidden="true">&rsaquo;</span>
-            </a>
+          <li class="gl-row" data-type="{{ item.type }}" data-start="{{ start_epoch }}" data-end="{{ end_epoch }}" data-month="{{ month_key }}" data-slug="{{ file_slug | escape }}"{% if item.during %} data-during="{{ item.during | strip | escape }}"{% endif %}{% if item.type == 'position' %} data-company="{{ item.company | escape }}"{% endif %}{% if item_tags %} data-skills="{{ item_tags | join: '|' | escape }}"{% endif %}>
+            <div class="gl-when">
+              <span class="gl-badge gl-badge--{{ item.type }}">{{ item.type }}</span>
+              <span class="gl-date">{{ item.date | date: "%b %Y" }}{% if item.type == 'position' or item.type == 'education' %} – {% if item.end_date %}{{ item.end_date | date: "%b %Y" }}{% else %}present{% endif %}{% endif %}</span>
+              {% if duration != '' %}<span class="gl-dur">{{ duration }}</span>{% endif %}
+              <span class="gl-match">&#10003; match</span>
+            </div>
+            <div class="gl-main">
+              <p class="gl-title"><a class="gl-link" href="{{ item.url | relative_url }}">{{ item.title }}</a></p>
+              {% if org %}<p class="gl-org">{{ org }}</p>{% endif %}
+              {% if summary_text != '' %}<p class="gl-summary">{{ summary_text }}</p>{% endif %}
+            </div>
+            <div class="gl-tags">
+              {% if item_tags %}
+                {% comment %} Plain text without JS; the script turns these into buttons. Wide screens show 3 tags plus "+N"; phones show 2 tags plus their own "+N". All tags are searchable through data-skills on the row. {% endcomment %}
+                {% for tag in item_tags limit: 3 %}<span class="gl-tag{% if forloop.index == 3 %} gl-tag--3rd{% endif %}">{{ tag }}</span>{% endfor %}
+                {% if item_tags.size > 3 %}{% assign extra_tags = item_tags.size | minus: 3 %}<span class="gl-tag gl-tag--more gl-tag--wide">+{{ extra_tags }}</span>{% endif %}
+                {% if item_tags.size > 2 %}{% assign extra_tags_sm = item_tags.size | minus: 2 %}<span class="gl-tag gl-tag--more gl-tag--narrow">+{{ extra_tags_sm }}</span>{% endif %}
+              {% endif %}
+            </div>
+            <span class="gl-chevron" aria-hidden="true">&rsaquo;</span>
           </li>
         {% endfor %}
       </ol>
@@ -410,7 +409,147 @@ document.addEventListener('DOMContentLoaded', function () {
     row.addEventListener('focusout', clearFocus);
   });
 
+  // ---- Skill highlighting ----
+  // Click a tag to dim every row that lacks that skill. State is deliberately tiny:
+  // one string (the selected skill) and one class per row (.is-dimmed), plus
+  // .gl-skill-active on the rail. Nothing else is touched, so another filter
+  // (e.g. by entry type) can use its own class and be combined with this one.
+  var SKILL_KEY = 'skill';
+  var rowsAll = Array.prototype.slice.call(rail.querySelectorAll('.gl-row'));
+  var labels = {};          // normalised skill -> display text (first spelling seen)
+  var selected = '';        // normalised key of the selected skill, '' = none
+  var selectedLabel = '';
+  var skillsReady = false;
+
+  // Case-insensitive, whitespace-insensitive matching.
+  function norm(s) { return String(s).replace(/\s+/g, ' ').trim().toLowerCase(); }
+
+  // Every tag of an entry lives in data-skills (joined with "|"), not only the
+  // visible chips.
+  rowsAll.forEach(function (row) {
+    var set = {};
+    (row.getAttribute('data-skills') || '').split('|').forEach(function (t) {
+      var k = norm(t);
+      if (!k) return;
+      set[k] = true;
+      if (!labels[k]) labels[k] = t.replace(/\s+/g, ' ').trim();
+    });
+    row._skills = set;
+  });
+
+  // Without JS the chips stay plain text; here they become real buttons.
+  // The "+N" chips are counters, not skills, and stay as they are.
+  Array.prototype.forEach.call(rail.querySelectorAll('.gl-tag:not(.gl-tag--more)'), function (chip) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = chip.className + ' gl-tag--btn';
+    b.textContent = chip.textContent;
+    b.setAttribute('aria-pressed', 'false');
+    var k = norm(chip.textContent);
+    if (k && !labels[k]) labels[k] = chip.textContent.trim();
+    chip.parentNode.replaceChild(b, chip);
+  });
+
+  // Status bar: always present so the live region exists before it changes.
+  var bar = document.createElement('div');
+  bar.className = 'gl-filter';
+  var status = document.createElement('p');
+  status.className = 'gl-filter__text';
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  status.setAttribute('aria-atomic', 'true');
+  status.tabIndex = -1;
+  var clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'gl-filter__clear';
+  clearBtn.textContent = 'Clear';
+  clearBtn.setAttribute('aria-label', 'Clear skill highlight');
+  clearBtn.hidden = true;
+  bar.appendChild(status);
+  bar.appendChild(clearBtn);
+  body.parentNode.insertBefore(bar, body);
+
+  function say(parts) {
+    while (status.firstChild) status.removeChild(status.firstChild);
+    parts.forEach(function (p) {
+      if (typeof p === 'string') { status.appendChild(document.createTextNode(p)); return; }
+      var el = document.createElement(p.tag);
+      el.textContent = p.text;      // textContent only: the skill can come from the URL
+      status.appendChild(el);
+    });
+  }
+
+  // Hash is a list of key=value pairs joined by "&", so other features can add
+  // their own keys; this code only reads and writes "skill".
+  function readHash() {
+    var out = {};
+    location.hash.replace(/^#/, '').split('&').forEach(function (pair) {
+      if (!pair) return;
+      var i = pair.indexOf('=');
+      var k = i < 0 ? pair : pair.slice(0, i);
+      var v = i < 0 ? '' : pair.slice(i + 1);
+      try { k = decodeURIComponent(k); v = decodeURIComponent(v); } catch (e) { /* keep raw text */ }
+      out[k] = v;
+    });
+    return out;
+  }
+  function writeHash(skill) {
+    var params = readHash();
+    if (skill) params[SKILL_KEY] = skill; else delete params[SKILL_KEY];
+    var parts = Object.keys(params).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+    });
+    var url = location.pathname + location.search + (parts.length ? '#' + parts.join('&') : '');
+    try { history.replaceState(null, '', url); } catch (e) { /* e.g. sandboxed preview: the URL just isn't updated */ }
+  }
+
+  function applySkill(skill, updateUrl) {
+    var text = skill == null ? '' : String(skill).replace(/\s+/g, ' ').trim();
+    selected = norm(text);
+    selectedLabel = selected ? (labels[selected] || text) : '';
+
+    var matches = 0;
+    rowsAll.forEach(function (row) {
+      var dim = !!selected && !row._skills[selected];
+      row.classList.toggle('is-dimmed', dim);
+      if (!dim) matches++;
+    });
+    rail.classList.toggle('gl-skill-active', !!selected);
+
+    Array.prototype.forEach.call(rail.querySelectorAll('.gl-tag--btn'), function (b) {
+      b.setAttribute('aria-pressed', selected && norm(b.textContent) === selected ? 'true' : 'false');
+    });
+
+    if (selected) {
+      say(['Showing ', { tag: 'strong', text: matches + ' of ' + rowsAll.length },
+           ' entries for ', { tag: 'q', text: selectedLabel },
+           matches === 0 ? ' — no entry lists this skill' : '']);
+    } else {
+      say(['Select a skill tag to highlight the entries that use it.']);
+    }
+    clearBtn.hidden = !selected;
+    if (updateUrl) writeHash(selectedLabel);
+    if (skillsReady) schedule();   // pressed chips are a little wider and can rewrap a row
+  }
+
+  rail.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.gl-tag--btn') : null;
+    if (!b || !rail.contains(b)) return;
+    applySkill(norm(b.textContent) === selected ? '' : b.textContent, true);
+  });
+  clearBtn.addEventListener('click', function () {
+    applySkill('', true);
+    status.focus();                 // the button just disappeared; keep keyboard focus on the page
+  });
+  window.addEventListener('hashchange', function () {
+    var want = readHash()[SKILL_KEY] || '';
+    if (norm(want) !== selected) applySkill(want, false);
+  });
+
+  applySkill(readHash()[SKILL_KEY] || '', false);
+
   draw();
+  skillsReady = true;
 
   // Redraw whenever the layout can have changed: window resize, text wrapping,
   // web fonts arriving late, or switching to print layout.
