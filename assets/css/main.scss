@@ -122,18 +122,9 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   z-index: 1;
 }
 
+/* The row is the grid. The title link is stretched over the whole row (::after),
+   and the tag buttons sit above that layer, so no button is ever inside the <a>. */
 .gl-row {
-  position: relative;
-  margin: 0;
-  padding: 0;
-  border-bottom: 1px solid $gl-hairline;
-}
-
-.gl-row:last-child {
-  border-bottom: 0;
-}
-
-.gl-link {
   position: relative;
   isolation: isolate;
   display: grid;
@@ -142,13 +133,18 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   align-items: start;
   column-gap: 14px;
   min-height: 56px;
+  margin: 0;
   padding: 10px 10px;
-  color: inherit;
-  text-decoration: none;
+  border-bottom: 1px solid $gl-hairline;
+  transition: opacity 0.15s ease;
+}
+
+.gl-row:last-child {
+  border-bottom: 0;
 }
 
 /* Hover tint in the branch's own colour, behind the text. */
-.gl-link::before {
+.gl-row::before {
   content: "";
   position: absolute;
   top: 0;
@@ -161,12 +157,36 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   transition: opacity 0.15s ease;
 }
 
-.gl-link:hover::before,
-.gl-link:focus-visible::before {
+.gl-row:hover::before {
   opacity: 0.08;
 }
 
+.gl-link {
+  color: inherit;
+  text-decoration: none;
+  scroll-margin-top: 64px;   /* keeps a focused row clear of the sticky skill bar */
+}
+
+.gl-link:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.gl-link::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+}
+
 .gl-link:focus-visible {
+  outline: none;
+}
+
+.gl-link:focus-visible::after {
   outline: 2px solid var(--c, #14171A);
   outline-offset: -2px;
 }
@@ -237,11 +257,18 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
 
 .gl-tags {
   grid-area: tags;
+  position: relative;
+  z-index: 2;                /* above the stretched link */
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
   max-width: 280px;
+  pointer-events: none;      /* empty space between chips still opens the row */
+}
+
+.gl-tags > * {
+  pointer-events: auto;
 }
 
 .gl-tag {
@@ -259,6 +286,40 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   color: $gl-ink;
 }
 
+/* Skill buttons (the script upgrades the plain chips). */
+.gl-tag--btn {
+  appearance: none;
+  display: inline-block;     /* not flex: the check mark must wrap with the text */
+  min-height: 24px;          /* comfortable tap target */
+  margin: 0;
+  padding: 4px 7px;
+  text-align: left;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.gl-tag--btn:hover {
+  border-color: $gl-ink;
+  color: $gl-ink;
+}
+
+.gl-tag--btn:focus-visible {
+  outline: 2px solid $gl-ink;
+  outline-offset: 1px;
+}
+
+/* Selected skill: inverted fill plus a check mark, so it never relies on hue. */
+.gl-tag--btn[aria-pressed="true"] {
+  background: $gl-ink;
+  border-color: $gl-ink;
+  color: #fff;
+  font-weight: 600;
+}
+
+.gl-tag--btn[aria-pressed="true"]::before {
+  content: "\2713\00A0";
+}
+
 /* "+N" chips: one counts from 3 tags (wide screens), the other from 2 (phones). */
 .gl-tag--narrow {
   display: none;
@@ -273,6 +334,96 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   color: var(--c, #14171A);
 }
 
+/* ---- Skill highlighting ----
+   State is one class per row (.is-dimmed) plus .gl-skill-active on the rail, so
+   it can be combined with other row states (e.g. a type filter) later. Dimmed
+   rows stay in place and clickable. Matching rows are untouched (full contrast)
+   and gain a "match" label; dimming is opacity (luminance), not a colour change. */
+.gl-match {
+  display: none;
+  color: $gl-ink;
+  font-weight: 700;
+}
+
+.gl-skill-active .gl-row:not(.is-dimmed) .gl-match {
+  display: inline;
+}
+
+.gl-row.is-dimmed {
+  opacity: 0.6;
+}
+
+.gl-row.is-dimmed:hover,
+.gl-row.is-dimmed:focus-within {
+  opacity: 1;
+}
+
+.gl-filter {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 40px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  background: #fff;
+  border-bottom: 1px solid $gl-hairline;
+  font-family: $gl-mono;
+  font-size: 0.75em;
+  color: $gl-text-muted;
+}
+
+.gl-filter__text {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 1em;
+  outline: none;
+}
+
+.gl-filter__text strong,
+.gl-filter__text q {
+  color: $gl-ink;
+  font-weight: 700;
+}
+
+.gl-filter__text q {
+  quotes: none;
+  overflow-wrap: anywhere;
+}
+
+.gl-filter__text q::before { content: "\201C"; }
+.gl-filter__text q::after { content: "\201D"; }
+
+.gl-filter__clear {
+  margin: 0;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid $gl-ink;
+  border-radius: 4px;
+  background: #fff;
+  color: $gl-ink;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gl-filter__clear:hover {
+  background: $gl-ink;
+  color: #fff;
+}
+
+.gl-filter__clear:focus-visible {
+  outline: 2px solid $gl-ink;
+  outline-offset: 2px;
+}
+
+.gl-filter__clear[hidden] {
+  display: none;
+}
+
 /* Phones: the graph strip stays (a narrow strip is what makes this work on a
    small screen) and each row stacks. Hover is never required: a tap opens the row. */
 @media (max-width: 768px) {
@@ -285,7 +436,7 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
     flex-basis: 100%;
   }
 
-  .gl-link {
+  .gl-row {
     grid-template-columns: minmax(0, 1fr) 16px;
     grid-template-areas:
       "when chev"
@@ -328,7 +479,8 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
 
 @media (prefers-reduced-motion: reduce) {
   .gitlog-svg [data-g],
-  .gl-link::before {
+  .gl-row,
+  .gl-row::before {
     transition: none;
   }
 }
@@ -340,9 +492,31 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
     page-break-inside: avoid;
   }
 
-  .gl-link::before,
-  .gl-chevron {
-    display: none;
+  .gl-row::before,
+  .gl-chevron,
+  .gl-filter,
+  .gl-match {
+    display: none !important;
+  }
+
+  .gl-row.is-dimmed {
+    opacity: 1;
+  }
+
+  .gl-tag--btn {
+    min-height: 0;
+    padding: 1px 6px;
+  }
+
+  .gl-tag--btn[aria-pressed="true"] {
+    background: $gl-paper;
+    color: $gl-ink;
+    border-color: $gl-hairline;
+    font-weight: normal;
+  }
+
+  .gl-tag--btn[aria-pressed="true"]::before {
+    content: none;
   }
 
   .gl-summary {
