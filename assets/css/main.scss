@@ -83,10 +83,132 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   color: $gl-text-muted;
 }
 
+.gitlog-types {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
 .gitlog-legend .legend-note {
   margin-left: auto;
   color: $gl-ink;
   font-weight: 600;
+}
+
+/* ---- Type filter ----
+   The script wraps each legend badge in a button. Shown = check mark and solid
+   border; hidden = plus sign, dashed border and struck-through text, so the state
+   never relies on colour. The ring is on the button, outside the badge's clip-path. */
+.gl-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid $gl-muted;
+  border-radius: 14px;
+  background: #fff;
+  color: $gl-ink;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gl-type__mark::before {
+  content: "\2713";
+  width: 1ch;
+  font-weight: 700;
+}
+
+.gl-type:hover {
+  border-color: $gl-ink;
+}
+
+.gl-type:focus-visible,
+.gl-reset:focus-visible {
+  outline: 2px solid $gl-ink;
+  outline-offset: 2px;
+}
+
+.gl-type[aria-pressed="false"] {
+  border-style: dashed;
+  color: $gl-text-muted;
+}
+
+.gl-type[aria-pressed="false"] .gl-type__mark::before {
+  content: "+";
+}
+
+.gl-type[aria-pressed="false"] .gl-badge {
+  background: #fff;
+  color: $gl-text-muted;
+  text-decoration: line-through;
+}
+
+.gl-typebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-family: $gl-mono;
+  font-size: 0.75em;
+  color: $gl-ink;
+}
+
+/* Two classes: the theme's ".page__content p" would otherwise set the margin. */
+.gl-typebar .gl-typebar__text {
+  margin: 8px 0 0;
+  font-size: 1em;
+}
+
+.gl-typebar .gl-typebar__text:empty {
+  margin: 0;
+}
+
+.gl-reset {
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 10px;
+  border: 1px solid $gl-ink;
+  border-radius: 4px;
+  background: #fff;
+  color: $gl-ink;
+  font-family: $gl-mono;
+  font-size: 1em;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gl-typebar .gl-reset {
+  margin-top: 8px;
+}
+
+.gl-reset:hover {
+  background: $gl-ink;
+  color: #fff;
+}
+
+.gl-reset[hidden],
+.gl-empty-filter[hidden] {
+  display: none;
+}
+
+.gl-empty-filter {
+  padding: 0 0 24px;
+}
+
+.gl-empty-filter .gitlog-empty {
+  margin: 0;
+  padding: 24px 0 12px;
+}
+
+.gl-empty-filter .gl-reset {
+  font-size: 0.75em;
+}
+
+.gitlog-body.is-empty {
+  display: none;
 }
 
 .gitlog-empty {
@@ -151,8 +273,14 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   transition: opacity 0.15s ease;
 }
 
-.gl-row:last-child {
+.gl-row:last-child,
+.gl-row.is-last {
   border-bottom: 0;
+}
+
+/* Hidden by the type filter (.gl-row sets display, so this has to be explicit). */
+.gl-row.is-hidden {
+  display: none;
 }
 
 /* Hover tint in the branch's own colour, behind the text. */
@@ -520,6 +648,18 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
 
   .gl-row.is-dimmed {
     opacity: 1;
+  }
+
+  .gl-type {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .gl-type__mark,
+  .gl-type[aria-pressed="false"],
+  .gl-reset {
+    display: none !important;
   }
 
   .gl-tag--btn {
