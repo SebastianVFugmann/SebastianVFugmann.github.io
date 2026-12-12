@@ -73,10 +73,13 @@ classes: wide
       </ul>
     {% endif %}
     <div class="gitlog-legend">
-      <span class="gl-badge gl-badge--position">position</span>
-      <span class="gl-badge gl-badge--education">education</span>
-      <span class="gl-badge gl-badge--project">project</span>
-      <span class="gl-badge gl-badge--certification">certification</span>
+      {% comment %} A plain legend without JS; the script turns these badges into filter buttons. {% endcomment %}
+      <span class="gitlog-types">
+        <span class="gl-badge gl-badge--position">position</span>
+        <span class="gl-badge gl-badge--education">education</span>
+        <span class="gl-badge gl-badge--project">project</span>
+        <span class="gl-badge gl-badge--certification">certification</span>
+      </span>
       <span class="legend-note">One coloured line per role, degree or project. Select a row for details.</span>
     </div>
   </div>
@@ -224,7 +227,7 @@ document.addEventListener('DOMContentLoaded', function () {
           g.rows.push(p.i);
           if (p.end === null) g.open = true; else g.endE = Math.max(g.endE, p.end);
         } else {
-          groups.push({ kind: 'position', company: p.company, rows: [p.i], open: p.end === null, endE: p.end || 0 });
+          groups.push({ kind: 'position', company: p.company, rows: [p.i], base: p.i, open: p.end === null, endE: p.end || 0 });
         }
       });
 
@@ -232,12 +235,12 @@ document.addEventListener('DOMContentLoaded', function () {
     var lastProject = null;
     info.filter(function (o) { return o.type === 'project' && !o.host; }).forEach(function (o) {
       if (lastProject && lastProject.month === o.month) lastProject.rows.push(o.i);
-      else { lastProject = { kind: 'project', month: o.month, rows: [o.i], open: false, endE: null }; groups.push(lastProject); }
+      else { lastProject = { kind: 'project', month: o.month, rows: [o.i], base: o.i, open: false, endE: null }; groups.push(lastProject); }
     });
 
     // Education: one branch per entry.
     info.filter(function (o) { return o.type === 'education'; }).forEach(function (o) {
-      groups.push({ kind: 'education', rows: [o.i], open: o.end === null, endE: o.end });
+      groups.push({ kind: 'education', rows: [o.i], base: o.i, open: o.end === null, endE: o.end });
     });
 
     // `during` rows join the branch their position is on.
@@ -272,9 +275,28 @@ document.addEventListener('DOMContentLoaded', function () {
     return k;
   }
 
+  // Every row, newest first. The type filter hides some with .is-hidden.
+  var rowsAll = Array.prototype.slice.call(rail.querySelectorAll('.gl-row'));
+
+  // A branch keeps the colour it has in the unfiltered graph, so filtering never
+  // repaints the lines that stay.
+  buildGroups(rowsAll).forEach(function (g, idx) {
+    g.rows.forEach(function (i) { rowsAll[i]._color = PALETTE[idx % PALETTE.length]; });
+  });
+
+  function shownRows() {
+    return rowsAll.filter(function (r) { return !r.classList.contains('is-hidden'); });
+  }
+
   function draw() {
-    var rows = Array.prototype.slice.call(rail.querySelectorAll('.gl-row'));
-    if (!rows.length) return;
+    // Everything below works on the visible rows only, so row indices, branches,
+    // lanes and spans are re-based. Hidden rows have no box and are never measured.
+    var rows = shownRows();
+    if (!rows.length) {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      svg.setAttribute('height', 0);
+      return;
+    }
 
     var groups = buildGroups(rows);
     var lanes = [];
@@ -283,7 +305,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (k === lanes.length) lanes.push([]);
       lanes[k].push({ top: g.allocTop, last: g.last });
       g.lane = k;
-      g.color = PALETTE[idx % PALETTE.length];
+      g.color = rows[g.base]._color;
       g.rows.forEach(function (i) {
         rows[i].dataset.g = idx;
         rows[i].style.setProperty('--c', g.color);
@@ -421,12 +443,149 @@ document.addEventListener('DOMContentLoaded', function () {
   function clearFocus() {
     Array.prototype.forEach.call(svg.querySelectorAll('[data-g]'), function (el) { el.style.opacity = ''; });
   }
-  Array.prototype.forEach.call(rail.querySelectorAll('.gl-row'), function (row) {
+  rowsAll.forEach(function (row) {
     row.addEventListener('mouseenter', function () { focusBranch(row.dataset.g); });
     row.addEventListener('mouseleave', clearFocus);
     row.addEventListener('focusin', function () { focusBranch(row.dataset.g); });
     row.addEventListener('focusout', clearFocus);
   });
+
+  // ---- URL hash ----
+  // A list of key=value pairs joined by "&", e.g. #types=position,education&skill=Apex.
+  // Each feature only reads and writes its own key.
+  function readHash() {
+    var out = {};
+    location.hash.replace(/^#/, '').split('&').forEach(function (pair) {
+      var i = pair.indexOf('=');
+      if (i < 0) return;                          // plain anchors such as #main
+      var k = pair.slice(0, i);
+      var v = pair.slice(i + 1);
+      try { k = decodeURIComponent(k); v = decodeURIComponent(v); } catch (e) { /* keep raw text */ }
+      out[k] = v;
+    });
+    return out;
+  }
+  function writeHash(key, value) {
+    var params = readHash();
+    if (value) params[key] = value; else delete params[key];
+    var parts = Object.keys(params).map(function (k) {
+      var v = encodeURIComponent(params[k]);
+      if (k === 'types') v = v.replace(/%2C/g, ',');    // keep the list readable
+      return encodeURIComponent(k) + '=' + v;
+    });
+    var url = location.pathname + location.search + (parts.length ? '#' + parts.join('&') : '');
+    try { history.replaceState(null, '', url); } catch (e) { /* e.g. sandboxed preview: the URL just isn't updated */ }
+  }
+
+  // ---- Type filter ----
+  // State is one map of hidden types and one class per row (.is-hidden). Skill
+  // highlighting uses its own class (.is-dimmed), so the two combine freely.
+  var TYPES = ['position', 'education', 'project', 'certification'];
+  var hiddenTypes = {};
+
+  function make(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (tag === 'button') el.type = 'button';
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  // Upgrade the legend badges into toggle buttons.
+  var typeButtons = {};
+  var typeGroup = body.parentNode.querySelector('.gitlog-types');
+  typeGroup.setAttribute('role', 'group');
+  typeGroup.setAttribute('aria-label', 'Show entry types');
+  TYPES.forEach(function (type) {
+    var badge = typeGroup.querySelector('.gl-badge--' + type);
+    var b = make('button', 'gl-type');
+    typeGroup.replaceChild(b, badge);
+    var mark = make('span', 'gl-type__mark');       // drawn by CSS; aria-pressed carries the state
+    mark.setAttribute('aria-hidden', 'true');
+    b.appendChild(mark);
+    b.appendChild(badge);
+    b.addEventListener('click', function () {
+      var next = {};
+      TYPES.forEach(function (t) { if (hiddenTypes[t]) next[t] = true; });
+      if (next[type]) delete next[type]; else next[type] = true;
+      applyTypes(next, true);
+    });
+    typeButtons[type] = b;
+  });
+
+  // Count (a live region, so it exists before it first changes) and reset.
+  var typeBar = make('div', 'gl-typebar');
+  var typeStatus = make('p', 'gl-typebar__text');
+  typeStatus.setAttribute('role', 'status');
+  typeStatus.setAttribute('aria-live', 'polite');
+  typeStatus.setAttribute('aria-atomic', 'true');
+  var resetBtn = make('button', 'gl-reset', 'Show all');
+  resetBtn.hidden = true;
+  typeBar.appendChild(typeStatus);
+  typeBar.appendChild(resetBtn);
+  typeGroup.parentNode.parentNode.appendChild(typeBar);
+
+  var empty = make('div', 'gl-empty-filter');
+  var emptyText = make('p', 'gitlog-empty');
+  var emptyReset = make('button', 'gl-reset', 'Show all');
+  empty.hidden = true;
+  empty.appendChild(emptyText);
+  empty.appendChild(emptyReset);
+  body.parentNode.insertBefore(empty, body.nextSibling);
+
+  [resetBtn, emptyReset].forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      applyTypes({}, true);
+      typeButtons[TYPES[0]].focus();      // this button just disappeared
+    });
+  });
+
+  // "position,education" -> the hidden map. "none" hides everything; a missing,
+  // empty or unrecognised value shows everything.
+  function parseTypes(value) {
+    var listed = String(value || '').toLowerCase().split(',');
+    var known = TYPES.filter(function (t) { return listed.indexOf(t) >= 0; });
+    var out = {};
+    if (!known.length && value !== 'none') return out;
+    TYPES.forEach(function (t) { if (known.indexOf(t) < 0) out[t] = true; });
+    return out;
+  }
+  function typesValue(map) {
+    var on = TYPES.filter(function (t) { return !map[t]; });
+    if (on.length === TYPES.length) return '';
+    return on.length ? on.join(',') : 'none';
+  }
+
+  function applyTypes(map, fromUser) {
+    hiddenTypes = map;
+    rowsAll.forEach(function (row) {
+      row.classList.toggle('is-hidden', !!map[row.dataset.type]);
+      row.classList.remove('is-last');
+    });
+    var shown = shownRows();
+    if (shown.length) shown[shown.length - 1].classList.add('is-last');
+
+    TYPES.forEach(function (t) { typeButtons[t].setAttribute('aria-pressed', map[t] ? 'false' : 'true'); });
+
+    var filtered = !!typesValue(map);
+    resetBtn.hidden = !filtered;
+    // Say nothing on a normal page load; otherwise always report the count.
+    if (fromUser || filtered) {
+      typeStatus.textContent = 'Showing ' + shown.length + ' of ' + rowsAll.length + ' entries';
+    }
+
+    body.classList.toggle('is-empty', !shown.length);
+    empty.hidden = !!shown.length;
+    emptyText.textContent = TYPES.every(function (t) { return map[t]; })
+      ? '// every type is hidden'
+      : '// no entries of the selected type yet';
+
+    if (fromUser) writeHash('types', typesValue(map));
+    if (skillsReady) {
+      renderSkillStatus();
+      draw();               // straight away, so the old graph is never painted over the new rows
+    }
+  }
 
   // ---- Skill highlighting ----
   // Click a tag to dim every row that lacks that skill. State is deliberately tiny:
@@ -434,7 +593,6 @@ document.addEventListener('DOMContentLoaded', function () {
   // .gl-skill-active on the rail. Nothing else is touched, so another filter
   // (e.g. by entry type) can use its own class and be combined with this one.
   var SKILL_KEY = 'skill';
-  var rowsAll = Array.prototype.slice.call(rail.querySelectorAll('.gl-row'));
   var labels = {};          // normalised skill -> display text (first spelling seen)
   var selected = '';        // normalised key of the selected skill, '' = none
   var selectedLabel = '';
@@ -489,6 +647,11 @@ document.addEventListener('DOMContentLoaded', function () {
   body.parentNode.insertBefore(bar, body);
 
   function say(parts) {
+    var text = parts.map(function (p) { return typeof p === 'string' ? p : p.text; }).join('');
+    var quoted = parts.some(function (p) { return p.tag === 'q'; });
+    var key = (quoted ? 'q:' : '') + text;
+    if (status._said === key) return;   // unchanged: don't have it read out again
+    status._said = key;
     while (status.firstChild) status.removeChild(status.firstChild);
     parts.forEach(function (p) {
       if (typeof p === 'string') { status.appendChild(document.createTextNode(p)); return; }
@@ -498,40 +661,13 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // Hash is a list of key=value pairs joined by "&", so other features can add
-  // their own keys; this code only reads and writes "skill".
-  function readHash() {
-    var out = {};
-    location.hash.replace(/^#/, '').split('&').forEach(function (pair) {
-      if (!pair) return;
-      var i = pair.indexOf('=');
-      var k = i < 0 ? pair : pair.slice(0, i);
-      var v = i < 0 ? '' : pair.slice(i + 1);
-      try { k = decodeURIComponent(k); v = decodeURIComponent(v); } catch (e) { /* keep raw text */ }
-      out[k] = v;
-    });
-    return out;
-  }
-  function writeHash(skill) {
-    var params = readHash();
-    if (skill) params[SKILL_KEY] = skill; else delete params[SKILL_KEY];
-    var parts = Object.keys(params).map(function (k) {
-      return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
-    });
-    var url = location.pathname + location.search + (parts.length ? '#' + parts.join('&') : '');
-    try { history.replaceState(null, '', url); } catch (e) { /* e.g. sandboxed preview: the URL just isn't updated */ }
-  }
-
   function applySkill(skill, updateUrl) {
     var text = skill == null ? '' : String(skill).replace(/\s+/g, ' ').trim();
     selected = norm(text);
     selectedLabel = selected ? (labels[selected] || text) : '';
 
-    var matches = 0;
     rowsAll.forEach(function (row) {
-      var dim = !!selected && !row._skills[selected];
-      row.classList.toggle('is-dimmed', dim);
-      if (!dim) matches++;
+      row.classList.toggle('is-dimmed', !!selected && !row._skills[selected]);
     });
     rail.classList.toggle('gl-skill-active', !!selected);
 
@@ -539,16 +675,24 @@ document.addEventListener('DOMContentLoaded', function () {
       b.setAttribute('aria-pressed', selected && norm(b.textContent) === selected ? 'true' : 'false');
     });
 
-    if (selected) {
-      say(['Showing ', { tag: 'strong', text: matches + ' of ' + rowsAll.length },
-           ' entries for ', { tag: 'q', text: selectedLabel },
-           matches === 0 ? ' — no entry lists this skill' : '']);
-    } else {
-      say(['Select a skill tag to highlight the entries that use it.']);
-    }
+    renderSkillStatus();
     clearBtn.hidden = !selected;
-    if (updateUrl) writeHash(selectedLabel);
+    if (updateUrl) writeHash(SKILL_KEY, selectedLabel);
     if (skillsReady) schedule();   // pressed chips are a little wider and can rewrap a row
+  }
+
+  // Counts cover the rows the type filter leaves visible.
+  function renderSkillStatus() {
+    if (!selected) {
+      say(['Select a skill tag to highlight the entries that use it.']);
+      return;
+    }
+    var shown = shownRows();
+    var matches = shown.filter(function (r) { return !r.classList.contains('is-dimmed'); }).length;
+    var filtered = shown.length < rowsAll.length;
+    say(['Showing ', { tag: 'strong', text: matches + ' of ' + shown.length },
+         filtered ? ' visible entries for ' : ' entries for ', { tag: 'q', text: selectedLabel },
+         matches === 0 ? (filtered ? ' — no visible entry lists this skill' : ' — no entry lists this skill') : '']);
   }
 
   rail.addEventListener('click', function (e) {
@@ -561,10 +705,17 @@ document.addEventListener('DOMContentLoaded', function () {
     status.focus();                 // the button just disappeared; keep keyboard focus on the page
   });
   window.addEventListener('hashchange', function () {
-    var want = readHash()[SKILL_KEY] || '';
+    // A plain anchor (the theme's skip links) is not a change of filter.
+    if (location.hash && location.hash.indexOf('=') < 0) return;
+    var params = readHash();
+    var types = parseTypes(params.types);
+    if (typesValue(types) !== typesValue(hiddenTypes)) applyTypes(types, true);
+    var want = params[SKILL_KEY] || '';
     if (norm(want) !== selected) applySkill(want, false);
   });
 
+  // Restore both from the URL before the first drawing.
+  applyTypes(parseTypes(readHash().types), false);
   applySkill(readHash()[SKILL_KEY] || '', false);
 
   draw();
