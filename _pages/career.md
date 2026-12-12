@@ -340,6 +340,21 @@ document.addEventListener('DOMContentLoaded', function () {
       c.setAttribute('fill', color); c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', 2);
       tag(c, g);
     }
+    function tagMark(x, y) {
+      var a = 6.25, h = 6, c = 2.5, neck = x + 0.5;   // half width, half height, corner radius (centre line of a 1.5 stroke)
+      var l = x - a, t = y - h, b = y + h;
+      var g = ns('g');
+      g.setAttribute('class', 'gl-certtag');
+      var body = ns('path');
+      body.setAttribute('d', 'M ' + (l + c) + ' ' + t + ' L ' + neck + ' ' + t + ' L ' + (x + a) + ' ' + y +
+        ' L ' + neck + ' ' + b + ' L ' + (l + c) + ' ' + b + ' Q ' + l + ' ' + b + ' ' + l + ' ' + (b - c) +
+        ' L ' + l + ' ' + (t + c) + ' Q ' + l + ' ' + t + ' ' + (l + c) + ' ' + t + ' Z');
+      g.appendChild(body);
+      var hole = ns('circle');
+      hole.setAttribute("cx", x - 2); hole.setAttribute("cy", y); hole.setAttribute("r", 1.6);
+      g.appendChild(hole);
+      tag(g, 'main');
+    }
     function path(d, color, g) {
       var p = ns('path');
       p.setAttribute('d', d); p.setAttribute('stroke', color); p.setAttribute('stroke-width', LINE); p.setAttribute('fill', 'none');
@@ -386,8 +401,12 @@ document.addEventListener('DOMContentLoaded', function () {
       g.rows.forEach(function (i) { dot(x, anchors[i], g.color, idx); });
     });
 
+    // Certificates are tags on the main line: a small label pointing toward the row.
+    // The outer size stays inside the old dot's footprint (MAIN_X +/- 7), so the
+    // strip needs no extra width. Colours come from CSS (.gl-certtag), which uses
+    // the same variables as the certification badge.
     rows.forEach(function (r, i) {
-      if (!inGroup[i]) dot(MAIN_X, anchors[i], INK, 'main');
+      if (!inGroup[i]) tagMark(MAIN_X, anchors[i]);
     });
   }
 

@@ -112,6 +112,18 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
   transition: opacity 0.15s ease;
 }
 
+/* Tag marker for certificates (drawn by the script, same colours as the badge). */
+.gitlog-svg .gl-certtag path {
+  fill: $gl-cert-bg;
+  stroke: $gl-cert-fg;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.gitlog-svg .gl-certtag circle {
+  fill: $gl-cert-fg;
+}
+
 /* Left padding is overwritten by the script to make room for the graph strip;
    the value here keeps the list readable if the script never runs. */
 .gitlog-rail {
@@ -220,7 +232,14 @@ $gl-cert-bg: #ECEEF0; $gl-cert-fg: #14171A;
 .gl-badge--position { background: $gl-pos-bg; color: $gl-pos-fg; }
 .gl-badge--education { background: $gl-edu-bg; color: $gl-edu-fg; }
 .gl-badge--project { background: $gl-proj-bg; color: $gl-proj-fg; }
-.gl-badge--certification { background: $gl-cert-bg; color: $gl-cert-fg; }
+/* Certificates are git tags: the badge gets a pointed end, like the marker on the graph. */
+.gl-badge--certification {
+  background: $gl-cert-bg;
+  color: $gl-cert-fg;
+  padding-right: 12px;
+  -webkit-clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%);
+}
 
 .gl-main {
   grid-area: main;
