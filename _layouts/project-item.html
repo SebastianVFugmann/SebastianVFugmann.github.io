@@ -1,0 +1,27 @@
+---
+layout: single
+---
+<p class="proj-meta">
+  {{ page.context }}{% if page.organization %} · {{ page.organization }}{% endif %} · {{ page.date | date: "%B %Y" }}{% if page.role %} · {{ page.role }}{% endif %}{% if page.status %} · {{ page.status }}{% endif %}
+</p>
+
+{% if page.summary %}<p><strong>{{ page.summary }}</strong></p>{% endif %}
+
+<ul class="proj-chips" aria-label="Topics and technologies">
+  {% for topic in page.topics %}<li class="proj-chips__topic">{{ topic }}</li>{% endfor %}
+  {% for skill in page.skills %}<li>{{ skill }}</li>{% endfor %}
+</ul>
+
+<p>
+  {% if page.demo_url and page.demo_url != "" %}<a class="btn btn--primary" href="{{ page.demo_url }}">View demo</a>{% endif %}
+  {% if page.repo_url and page.repo_url != "" %}<a class="btn btn--inverse" href="{{ page.repo_url }}">View code</a>{% endif %}
+</p>
+
+{{ content }}
+
+{% include related-posts.html heading="Posts about this project" %}
+
+<p>
+  <a class="btn btn--inverse" href="{{ '/projects/' | relative_url }}">All projects</a>
+  <a class="btn btn--inverse" href="{{ '/career/' | relative_url }}">Career timeline</a>
+</p>

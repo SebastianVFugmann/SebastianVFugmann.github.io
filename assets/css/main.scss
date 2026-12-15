@@ -855,3 +855,90 @@ $cert-expired: #B91C1C;
   font-size: 0.85em;
   margin-left: 6px;
 }
+
+/* ---------- Projects ---------- */
+
+.proj-controls input[type="search"] { width: 100%; margin-bottom: 12px; }
+
+.proj-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+
+  button {
+    font-family: $gl-mono;
+    font-size: 0.75em;
+    padding: 3px 10px;
+    border: 1px solid $gl-ink;
+    border-radius: 4px;
+    background: white;
+    color: $gl-ink;
+    cursor: pointer;
+  }
+
+  button[aria-pressed="true"] { background: $gl-ink; color: white; }
+}
+
+.proj-filter__label,
+.proj-count,
+.proj-meta {
+  font-family: $gl-mono;
+  font-size: 0.75em;
+  color: #5F666D;
+}
+
+.proj-filter__label { min-width: 48px; }
+
+.page__content ul.proj-list { list-style: none; padding: 0; }
+
+.page__content li.proj-card {
+  border: 1px solid $gl-ink;
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+
+.page__content li.proj-card[hidden] { display: none; }
+
+.page__content .proj-card p { margin: 0 0 6px; }
+
+.page__content h2.proj-title {
+  margin: 0 0 4px;
+  border: 0;
+  font-size: 1.1em;
+}
+
+.page__content ul.proj-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+
+  li {
+    margin: 0;
+    font-family: $gl-mono;
+    font-size: 0.7em;
+    padding: 1px 8px;
+    border: 1px solid $gl-hairline;
+    border-radius: 4px;
+    background: $gl-paper;
+  }
+
+  li.proj-chips__topic { border-color: $gl-ink; }
+}
+
+.proj-links {
+  font-size: 0.85em;
+
+  a, span { margin-right: 12px; }
+}
+
+/* The theme sizes ".page__content p", so these need the extra specificity. */
+.page__content p.proj-meta,
+.page__content p.proj-count {
+  font-size: 0.75em;
+}
