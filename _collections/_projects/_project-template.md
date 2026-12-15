@@ -1,13 +1,31 @@
 ---
-title: "Led Digital Transformation Project"
-date: 2023-11-20
-organization: "Netcompany"
-project_value: "€2.5M"
-team_size: 12
-duration_months: 8
-skills: ["Project Management", "Agile", "Stakeholder Management"]
-icon: "fas fa-project-diagram"
-during: "netcompany-developer"   # Optional: file name (no .md) of the position this belongs to. The date must fall within that job.
+title: "Project title"
+date: 2026-01-01
+context: "personal"        # personal | work | study
+organization:              # e.g. "Netcompany", leave blank for personal projects
+role: "Your role"
+status: "Completed"        # Completed | In progress
+summary: "One sentence: what it is and what it achieved."
+topics: ["Networking"]     # filter buttons, e.g. Networking, Databases, Hosting, Web
+skills: ["C#", "Docker"]   # languages and tools
+demo_url:
+repo_url:
+featured: false
+during:                    # optional: position file name (no .md); the date must fall within that job
 ---
 
-Successfully led a major digital transformation project for a Fortune 500 client, delivering on time and under budget.
+## Problem
+
+What needed solving, and for whom?
+
+## What I built
+
+Your own contribution and the key decisions.
+
+## Result
+
+What changed or what you learned.
+
+## Demo
+
+Screenshot, GIF or walkthrough.

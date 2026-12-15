@@ -36,6 +36,7 @@ collections_dir: _collections
 # Content Processing
 include:
   - _pages # Include custom pages directory
+  - _collections # Without this, posts in _collections/_posts are not loaded
   
 # Plugins - Essential and extended functionality
 plugins:

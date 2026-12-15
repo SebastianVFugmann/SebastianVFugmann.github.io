@@ -65,7 +65,7 @@ I am open to both generalist and specialist roles, both internally and as a cons
 {% assign highlights = site.projects | concat: site.positions | sort: 'date' | reverse | slice: 0, 3 %}
 {% for item in highlights %}
 - **[{{ item.title }}]({{ item.url | relative_url }})**{% if item.company %} — {{ item.company }}{% elsif item.organization %} — {{ item.organization }}{% endif %} ({{ item.date | date: "%b %Y" }})
-  {{ item.content | strip_html | truncatewords: 28 }}
+  {{ item.summary | default: item.content | strip_html | truncatewords: 28 }}
 {% endfor %}
 
 ## Certifications
